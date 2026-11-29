@@ -415,8 +415,8 @@ function gradeStampSVG(grade) {
     <circle r="114" fill="none" stroke="currentColor" stroke-width="10"/>
     <circle r="100" fill="none" stroke="currentColor" stroke-width="2.5"/>
     <circle r="70" fill="none" stroke="currentColor" stroke-width="2.5"/>
-    <text font-family="Outfit" font-weight="700" font-size="17" letter-spacing="3.2" fill="currentColor"><textPath href="#gsRing">${ring}</textPath></text>
-    <text y="40" text-anchor="middle" font-family="Outfit" font-weight="800" font-size="118" fill="currentColor">${grade}</text>
+    <text font-family="Outfit" font-weight="580" font-size="17" letter-spacing="3.2" fill="currentColor"><textPath href="#gsRing">${ring}</textPath></text>
+    <text y="40" text-anchor="middle" font-family="Outfit" font-weight="640" font-size="118" fill="currentColor">${grade}</text>
   </svg>`;
 }
 
@@ -461,7 +461,7 @@ function fanSVG(results, homer) {
   ${dots.map((d, i) => `<circle cx="${d.p[0].toFixed(1)}" cy="${d.p[1].toFixed(1)}" r="8.5" fill="${d.c}" class="fan-dot" style="animation-delay:${(0.35 + i * 0.022).toFixed(3)}s"/>`).join('')}
   <g class="fan-dot" style="animation-delay:1.3s">
     <circle cx="${hx}" cy="${hy}" r="${homer ? 15 : 11}" fill="${homer ? '#fff' : '#FF915A'}" stroke="${homer ? '#1E8BFF' : '#2A3238'}" stroke-width="5"/>
-    <text x="${homer ? hx + 24 : hx - 22}" y="${hy + 8}" text-anchor="${homer ? 'start' : 'end'}" font-family="Outfit" font-size="24" font-weight="800" fill="${homer ? '#0065F7' : '#fff'}">${homer ? 'HR' : 'K'}</text>
+    <text x="${homer ? hx + 24 : hx - 22}" y="${hy + 8}" text-anchor="${homer ? 'start' : 'end'}" font-family="Outfit" font-size="24" font-weight="640" fill="${homer ? '#0065F7' : '#fff'}">${homer ? 'HR' : 'K'}</text>
   </g>
 </svg>`;
 }
