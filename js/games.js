@@ -117,8 +117,8 @@ const GAMES = {
       scene: s,
       async play() {
         let hits = 0, swingT = -9, missT = -9;
-        const t0 = performance.now();
-        const now = () => (performance.now() - t0) / 1000;
+        const t0 = Clock.now();
+        const now = () => (Clock.now() - t0) / 1000;
         const off = Input.on(() => {
           const t = now();
           swingT = t; doll.pose('swing'); doll.draw();
@@ -232,10 +232,10 @@ const GAMES = {
       scene: s,
       async play() {
         let dir = 1, jumpT = -1, state = 'run', fate = null, endT = 0, bx = XL, by = -200, vy = 0, stepF = -1;
-        const t0 = performance.now();
+        const t0 = Clock.now();
         const off = Input.on(() => {
           if (state !== 'run') return;
-          state = 'jump'; jumpT = (performance.now() - t0) / 1000;
+          state = 'jump'; jumpT = (Clock.now() - t0) / 1000;
           doll.pose('win'); Sfx.whoosh();
           if (Math.abs(doll.x - XL) <= TUNE.catchRange) fate = 'catch';
         });
@@ -337,8 +337,8 @@ const GAMES = {
       scene: s,
       async play() {
         let pressT = -1, lastSec = Math.floor(START);
-        const t0 = performance.now();
-        const off = Input.on(() => { if (pressT < 0) pressT = (performance.now() - t0) / 1000; });
+        const t0 = Clock.now();
+        const off = Input.on(() => { if (pressT < 0) pressT = (Clock.now() - t0) / 1000; });
         await run((t) => {
           if (pressT >= 0) return true;
           dl(t);

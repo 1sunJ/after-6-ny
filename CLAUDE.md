@@ -23,6 +23,13 @@
 - **브랜드 색:** 블루 #0065F7, 차콜 #333E46, 오렌지 #FF915A, 스카이 #6CBDFF, 그린 #5CFF68. 반려 도장만 레드 #E5322D.
 - `_raw/`(Figma 원본)는 git에 올리지 않는다.
 
+## 편집 모드
+
+- `js/editor.js`: E로 켜는 디자이너용 편집 모드. 요소의 선택자(장면 클래스부터 이어진 클래스 경로)에 `translate`·`font-size`·`scale`·`letter-spacing`·`line-height`를 `!important`로 덮어쓴다.
+- 결과는 `js/custom.js`의 `CUSTOM` 객체(선택자 → 속성)로 저장되고, 게임 시작 시 `<style id="custom-style">`로 적용된다. 친구가 이 파일을 직접 고칠 수 있다.
+- 편집 중에는 `Clock.pause()`로 게임 시간이 멈춘다. 게임 타이밍 코드는 `performance.now()` 대신 `Clock.now()`를, 대기는 `wait()`(일시정지 반영)를 쓸 것.
+- 요소의 클래스 이름을 바꾸면 `custom.js`의 해당 수정이 더 이상 적용되지 않는다. 클래스를 바꿀 땐 `custom.js`도 같이 고친다.
+
 ## Figma
 
 - 파일 키 `fp66jkRezX9ylidOwjVSld`. `인물별`(4:2) 포즈 컷, `캐릭터 시트`(1:33), `설명`(1:149) 브랜드 컬러·서체, 포스터(1:240, 통이미지), `Logo`(13:67).

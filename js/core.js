@@ -20,7 +20,7 @@ function el(tag, cls, parent, html) {
   if (parent) parent.appendChild(e);
   return e;
 }
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms) => run((t) => t * 1000 >= ms); // 일시정지(편집 모드) 동안은 시간이 멈춘다
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = {
@@ -31,6 +31,14 @@ const ease = {
 };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
+/* ---------- 게임 시계 (편집 모드에서 일시정지) ---------- */
+const Clock = {
+  paused: false, acc: 0, pausedAt: 0,
+  now() { return (this.paused ? this.pausedAt : performance.now()) - this.acc; },
+  pause() { if (!this.paused) { this.paused = true; this.pausedAt = performance.now(); $stage.classList.add('paused'); } },
+  resume() { if (this.paused) { this.acc += performance.now() - this.pausedAt; this.paused = false; $stage.classList.remove('paused'); } },
+};
+
 /* ---------- 프레임 루프 ---------- */
 const Loop = {
   fns: new Set(),
@@ -38,7 +46,7 @@ const Loop = {
   frame(ts) {
     const dt = Math.min(0.05, (ts - Loop.t) / 1000);
     Loop.t = ts;
-    for (const f of [...Loop.fns]) f(dt, ts / 1000);
+    if (!Clock.paused) for (const f of [...Loop.fns]) f(dt, Clock.now() / 1000);
     requestAnimationFrame(Loop.frame);
   },
 };
@@ -48,9 +56,9 @@ function onFrame(fn) { Loop.fns.add(fn); return () => Loop.fns.delete(fn); }
 /* 경과 시간 기반 업데이트. fn(t, dt) 가 true 를 돌려주면 끝 */
 function run(fn) {
   return new Promise((resolve) => {
-    const t0 = performance.now();
+    const t0 = Clock.now();
     const off = onFrame((dt) => {
-      const t = (performance.now() - t0) / 1000;
+      const t = (Clock.now() - t0) / 1000;
       if (fn(t, dt)) { off(); resolve(t); }
     });
   });

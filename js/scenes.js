@@ -79,7 +79,7 @@ async function Select(prev) {
     el('div', 'ci-row', info, `<i>${UI.posLabel}</i><span>${p.pos}</span>`);
     el('div', 'ci-row', info, `<i>${UI.skillLabel}</i><span>${p.skill}</span>`);
     el('div', 'card-quote', info, p.quote);
-    c.addEventListener('pointerenter', () => set(i));
+    c.addEventListener('pointerenter', () => { if (!(window.Editor && Editor.on)) set(i); });
     c.addEventListener('pointerdown', () => { set(i); Input.press('pointer'); });
     return { c, d };
   });
@@ -241,10 +241,10 @@ async function Pitch(ctx, prev, attempt) {
   let pressed = -1, result = null;
   const off = Input.on(() => {
     if (pressed >= 0) return;
-    pressed = performance.now();
+    pressed = Clock.now();
     d.pose('swing'); d.draw(); Sfx.whoosh();
   });
-  const start = performance.now();
+  const start = Clock.now();
   await run((t) => {
     if (t > 0.6) call.style.opacity = Math.max(0, 1 - (t - 0.6) * 4);
     const k = clamp((t - T0) / FLY, 0, 1.4);

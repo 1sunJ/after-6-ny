@@ -372,3 +372,32 @@ kbd {
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 .report-press { left: 50%; transform: translateX(-50%); bottom: 22px; padding: 12px 24px 12px 16px; font-size: 22px; white-space: nowrap; }
+
+/* ---------------- 편집 모드 (js/editor.js) ---------------- */
+#stage.paused *, #stage.paused *::before, #stage.paused *::after { animation-play-state: paused !important; }
+#stage.editing { cursor: default; }
+#editor-ui { display: none; font-family: 'Pretendard', system-ui, sans-serif; }
+#editor-ui.on { display: block; }
+#editor-ui .ed-box { position: fixed; z-index: 9998; pointer-events: none; display: none; }
+#editor-ui .ed-hover { outline: 2px dashed rgba(0,101,247,.8); }
+#editor-ui .ed-sel { outline: 3px solid #5CFF68; box-shadow: 0 0 0 1px #1e2428; }
+#editor-ui .ed-panel {
+  position: fixed; left: 16px; bottom: 16px; z-index: 9999; width: 380px; padding: 14px 16px; border-radius: 12px;
+  background: rgba(20,26,31,.94); color: #fff; font-size: 13px; line-height: 1.5; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+}
+#editor-ui .ed-panel.right { left: auto; right: 16px; }
+#editor-ui .ed-title { font-weight: 800; font-size: 15px; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+#editor-ui .ed-title span { font-weight: 600; font-size: 12px; color: #5CFF68; }
+#editor-ui .ed-sel-name { font: 600 11px/1.4 Consolas, monospace; color: #9fb0bd; word-break: break-all; margin-bottom: 6px; }
+#editor-ui table { width: 100%; border-collapse: collapse; }
+#editor-ui th { text-align: left; font-weight: 600; color: #9fb0bd; width: 90px; padding: 2px 0; }
+#editor-ui td { font: 700 13px/1.4 Consolas, monospace; }
+#editor-ui td.ed-edited { color: #5CFF68; }
+#editor-ui .ed-mode { margin-top: 6px; font-weight: 700; color: #6CBDFF; }
+#editor-ui .ed-mode span, #editor-ui .ed-dim { color: #7b858d; }
+#editor-ui .ed-help { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.12); color: #c6d0d8; font-size: 12px; }
+#editor-ui .ed-help b { color: #fff; }
+.ed-toast {
+  position: fixed; left: 50%; top: 20px; transform: translateX(-50%); z-index: 10000; pointer-events: none; transition: opacity .3s;
+  background: #5CFF68; color: #1e2428; font: 700 15px/1 'Pretendard', sans-serif; padding: 12px 18px; border-radius: 999px; opacity: 0;
+}
