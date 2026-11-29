@@ -233,8 +233,12 @@ async function Pitch(ctx, prev, attempt) {
   el('div', 'pitch-title', s, `<b>${FINALE.pitchTitle}</b><span>${FINALE.pitchEn}</span>`);
   const d = new Doll(s, ctx.char, { h: 860, x: 560, y: 1050 });
   const ring = el('div', 'ring', s);
-  const RX = 1200, RY = 580, RR = 170;
+  let RX = 1200, RY = 580;
+  const RR = 170;
   ring.style.cssText = `left:${RX - RR}px;top:${RY - RR}px;width:${RR * 2}px;height:${RR * 2}px`;
+  // 편집 모드로 링을 옮겼으면(translate) 공도 옮긴 링 가운데로 날아간다
+  const [mx = 0, my = 0] = (getComputedStyle(ring).translate.match(/-?[\d.]+/g) || []).map(Number);
+  RX += mx; RY += my;
   const ball = el('img', 'ball', s); ball.src = 'assets/props/ball.png';
   const call = el('div', 'pitch-call', s, attempt ? UI.again : 'PLAY BALL');
   const T0 = 1.0, FLY = 0.95;
