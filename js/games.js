@@ -4,7 +4,7 @@
 
 function deadline(parent, dur) {
   const d = el('div', 'deadline', parent);
-  el('span', '', d, '마감');
+  el('span', '', d, UI.deadline);
   const bar = el('div', 'dl-bar', d);
   const f = el('div', '', bar);
   return (t) => { f.style.transform = `scaleX(${clamp(1 - t / dur, 0, 1)})`; d.classList.toggle('urgent', t / dur > 0.7); };
@@ -65,7 +65,9 @@ const GAMES = {
               const end = doll.x;
               if (end >= 760 && end <= 1160 && t < closeAt - 0.15) {
                 fate = 'safe';
-                doll.root.style.zIndex = 3; doll.sh.style.zIndex = 2;
+                // 엘리베이터 안으로 들어감: 발을 문 아래 끝보다 위로 올리고 그림자는 끈다
+                doll.root.style.zIndex = 3; doll.sh.style.display = 'none';
+                doll.y = OY2 - 12;
                 closeAt = Math.min(closeAt, t + 0.45);
               } else fate = end < 760 ? 'short' : 'over';
               state = 'end'; doneAt = t;
@@ -74,7 +76,7 @@ const GAMES = {
           }
           doll.draw();
           if (state === 'end') {
-            if (fate === 'safe' && p >= 1 && !this._ding) { this._ding = 1; Sfx.ding(); }
+            if (fate === 'safe' && p >= 1 && !this._ding) { this._ding = 1; Sfx.ding(); doll.root.style.display = 'none'; }
             return t > Math.max(closeAt, doneAt) + 0.45;
           }
           return false;
@@ -97,8 +99,16 @@ const GAMES = {
     const ring = el('div', 'ring', s);
     ring.style.cssText = `left:${RX - 120}px;top:${RY - 120}px;width:240px;height:240px`;
     const ARR = [1.35, 2.35, 3.1], LEAD = [1.15, 1.0, 0.75];
-    const papers = T.files.map((name, i) => {
-      const p = el('div', 'paper', s, `<div class="pp-head"><b>${name}</b></div><div class="pp-lines"></div><div class="pp-stamp">승인</div>`);
+    const D = T.doc;
+    const papers = T.files.map((f, i) => {
+      const p = el('div', `paper v${i}`, s, `<div class="pp-in">
+          <div class="pp-top"><span class="pp-type">PPTX</span><span class="pp-name">${f.name}</span></div>
+          <div class="pp-kicker">${D.kicker}</div>
+          <div class="pp-title">${D.title}</div>
+          <div class="pp-ver">${f.ver}</div>
+          <div class="pp-chart"><b>${D.kpi}</b><i style="height:34%"></i><i style="height:52%"></i><i style="height:70%"></i><i class="hi" style="height:100%"></i></div>
+          <div class="pp-foot"><span>${D.foot}</span><span>0${i + 1}</span></div>
+        </div><div class="pp-ear"></div><div class="pp-stamp">${UI.approved[0]}</div>`);
       return { el: p, arr: ARR[i], lead: LEAD[i], y0: 220 + i * 140, state: 'wait', hitT: 0, vx: 0, vy: 0, x: 0, y: 0, r: 0 };
     });
     hint(s, T.hint);
@@ -139,7 +149,7 @@ const GAMES = {
             } else if (p.state === 'hit') {
               p.vy += 2600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 900;
             }
-            p.el.style.transform = `translate(${p.x - 85}px, ${p.y - 110}px) rotate(${p.r}deg)`;
+            p.el.style.transform = `translate(${p.x - 105}px, ${p.y - 140}px) rotate(${p.r}deg)`;
             p.el.style.visibility = p.state === 'wait' ? 'hidden' : 'visible';
           }
           return t > 4.0;
@@ -162,7 +172,7 @@ const GAMES = {
     const sub = el('div', 'subtitle', s);
     const lidT = el('div', 'lid top', s), lidB = el('div', 'lid bottom', s);
     const pings = T.pings.map((p, i) => {
-      const n = el('div', 'ping', s, `<div class="ping-app">${p.app}<i>지금</i></div><div class="ping-text">${p.text}</div>`);
+      const n = el('div', 'ping', s, `<div class="ping-app">${p.app}<i>${UI.now}</i></div><div class="ping-text">${p.text}</div>`);
       n.style.top = `${190 + i * 150}px`;
       return n;
     });
@@ -196,7 +206,7 @@ const GAMES = {
         bg.src = photo('15');
         bg.style.transform = 'scale(1.04)';
         flash('#fff', 200);
-        sub.textContent = '…좋아.'; pings.forEach((p) => p.classList.remove('in'));
+        sub.textContent = T.after; pings.forEach((p) => p.classList.remove('in'));
         await wait(450);
         return { ok: true, line: T.win };
       },
@@ -212,7 +222,7 @@ const GAMES = {
     const XL = Q.get('auto') ? 1180 : 760 + Math.random() * 620;
     const target = el('div', 'target', s);
     target.style.left = `${XL - 110}px`;
-    const tag = el('div', 'drop-tag', s, '결재 요망');
+    const tag = el('div', 'drop-tag', s, T.tag);
     const ball = el('img', 'ball', s); ball.src = 'assets/props/ball.png';
     const doll = new Doll(s, ctx.char, { h: 640, x: 300, y: 1000 });
     hint(s, T.hint);
@@ -287,8 +297,7 @@ const GAMES = {
     const T = TASKS[4];
     const s = scene('g-clock studio');
     el('div', 'clk-green a', s);
-    el('div', 'clk-green b', s, '<span>CLOCK OUT.</span><span>GAME ON!!</span>');
-    el('div', 'clk-label', s, '<b>칼퇴</b><span>까지</span>');
+    el('div', 'clk-label', s, `<b>${UI.clockLabel[0]}</b><span>${UI.clockLabel[1]}</span>`);
     const CX = 960, CY = 540, R = 400;
     let ticks = '';
     for (let i = 0; i < 60; i++) {

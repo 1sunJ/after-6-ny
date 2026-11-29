@@ -1,77 +1,70 @@
-# AFTER 6 — game day!!
+# after 6 — 60 seconds to clock-out
 
-> 野球は、本気の仕事だ。 BASEBALL IS SERIOUS BUSINESS.
+사회인 야구팀 **after 6** 브랜딩용 PC 게임. 출근부터 퇴근까지의 하루를 1분 동안 미니게임 5개로 압축하고, 18:00 퇴근과 함께 홈런으로 끝난다.
 
-사회인 야구팀 **AFTER 6** 브랜딩용 원버튼 타격 웹 게임 (프로토타입).
-하루 근무(09:00–18:00)가 한 경기이고, 날아오는 '업무'(공)를 쳐서 목표 실적을 채우면 칼퇴합니다.
+> Baseball is serious business. (야구는 아주 중요한 업무다.)
 
-## 플레이 방법
+화면 문구는 영어가 기본이다. 한국어는 선발 선택 카드의 설명(포지션·특기 값, 대사)에만 쓴다.
 
-- 공이 **초록 링(決裁)** 에 닿는 순간 화면 탭 (PC: 스페이스바)
-- 필살 게이지가 차면 오른쪽 아래 **必殺** 버튼 (PC: S 키)
-- 헛스윙·스트라이크 → 카페인 -1, 카페인 0 → 번아웃 조퇴
-- 12:00 점심시간에 카페인 +1
-- 18:00에 목표 실적 미달이면 **연장전(야근)** 3구
+## 실행
 
-## 로컬 실행
+`index.html`을 더블클릭하면 크롬에서 바로 열린다. 인터넷이 없어도 된다(폰트와 이미지를 모두 포함).
 
-이미지 처리 때문에 파일을 더블클릭하지 말고 로컬 서버로 여세요.
+- 발표할 때는 크롬에서 **F11**로 전체 화면을 켠다.
+- 조작은 **스페이스바** 하나다. 마우스 클릭도 된다. 선발 선택 화면에서만 ← → 키를 쓴다.
+- **Esc**를 누르면 처음 화면으로 돌아간다.
+- 소리는 첫 키 입력부터 나온다.
 
-```bash
-cd baseball-game
-python3 -m http.server 8765
-# 브라우저에서 http://127.0.0.1:8765
-```
+## 흐름 (약 55초)
 
-## 파일 구조
+| 시간 | 화면 | 조작 |
+|---|---|---|
+| — | 타이틀 → 선발 사원 선택 (부장/차장/신입) | SPACE |
+| 09:00 | 출근 엘리베이터: 문이 닫히기 전에 슬라이딩 (도루) | 초록 구역에서 SPACE |
+| 10:30 | 기획안 검토: 날아오는 서류 3장 쳐내기 (타격) | 서류가 링에 닿을 때 SPACE |
+| 13:00 | 주간 회의: 눈싸움 | **아무것도 누르지 않기** |
+| 15:00 | 급한 결재: 떨어지는 공 점프 캐치 (포구) | 그림자 밑에서 SPACE |
+| 17:59 | 정시 퇴근: 18:00:00 정각에 누르기 | 정각에 SPACE |
+| 18:00 | CLOCK OUT. GAME ON!! → 마지막 타석 홈런 | 공이 링에 닿을 때 SPACE |
+| — | 업무 성과 보고서 (인사고과 등급) | SPACE로 다시 시작 |
 
-| 파일 | 내용 |
+실패해도 멈추지 않고 다음 업무로 넘어간다. 그래서 발표 중에 실수해도 끝까지 진행되고, 실패 장면에도 따로 개그 문구가 나온다.
+
+## 고치는 곳
+
+| 고치고 싶은 것 | 파일 |
 |---|---|
-| `js/config.js` | **기획 데이터**: 캐릭터, 스탯, 필살기, 대사(일본어), 구종, 해설, 밸런스 수치, 장면별 이미지 |
-| `js/scenes.js` | 화면: 타이틀 / 선수 선택 / 경기 / 本日の業務成績(성적표) |
-| `js/fx.js` | 연출: 하이라이트 박스, 아날로그 시계, 효과음 글자, 서류 파티클, 도장 |
-| `js/audio.js` | 임시 BGM·효과음 (Web Audio로 직접 합성, 외부 음원 없음) |
-| `js/assets.js` | Figma 이미지 로딩·여백 자르기 |
-| `assets/chars/{bujang,chajang,sinip}/` | 포즈 6종: idle / swing / miss / special / win / lose |
-| `assets/pitcher/` | 투수 (계장 뒷모습) |
-| `assets/scenes/` | Figma 스토리보드(프레임 25–28) 이미지: 출근·홈런 리플레이·필살기·엔딩 등 |
+| **화면 문구 전부**(영어), 캐릭터 소개, 등급, 난이도 | `js/config.js` (`UI`에 버튼·도장 같은 작은 문구) |
+| 색, 글자 크기, 배치 | `css/style.css` |
+| 미니게임 동작 | `js/games.js` |
+| 타이틀, 선택, 피날레, 보고서 화면(업무 분석 노트) | `js/scenes.js` |
+| 효과음, 배경음 (Web Audio 합성) | `js/audio.js` |
 
-캐릭터를 추가하려면 `assets/chars/<id>/`에 포즈 PNG 6장(투명 배경)을 넣고 `config.js`의 `CHARACTERS`에 항목을 추가하면 됩니다.
+문구만 바꿀 거면 `js/config.js`만 열면 된다. 난이도는 같은 파일 맨 아래 `TUNE`에 있다. 숫자를 키우면 쉬워진다.
 
-## GitHub Pages 배포
+## 에셋
 
-1. GitHub에서 새 저장소 생성 (예: `after6-game`, Public)
-2. 이 폴더를 push
+모두 Figma 파일 `GD 게임 제작용`에서 원본을 받아 정리했다.
 
-   ```bash
-   git init
-   git add .
-   git commit -m "AFTER 6 prototype"
-   git branch -M main
-   git remote add origin https://github.com/<계정>/after6-game.git
-   git push -u origin main
-   ```
+| 폴더 | 내용 |
+|---|---|
+| `assets/chars/{bujang,chajang,sinip}/` | 인물별 포즈 6종 (`idle swing miss special win lose`) |
+| `assets/photo/NN.jpg` | 스토리보드 컷. 번호가 Figma 스토리보드 번호와 같다 |
+| `assets/props/` | 공, 배트, 글러브 |
+| `assets/brand/` | Figma `Logo` 프레임의 after 6 로고 SVG (스티커 원본, 글자만 흰색·파랑·차콜), 포스터에서 오려낸 `gameday.png` |
+| `assets/fonts/` | Pretendard, Outfit (둘 다 OFL 무료 라이선스) |
 
-3. 저장소 **Settings → Pages → Build and deployment**
-   Source: `Deploy from a branch`, Branch: `main` / `(root)` → Save
-4. 1~2분 뒤 `https://<계정>.github.io/after6-game/` 에서 플레이
+차장과 신입 컷아웃은 원본 해상도가 낮다(약 600px). 큰 화면에서 살짝 흐리면 고해상도 원본으로 같은 파일명에 덮어쓰면 된다.
 
-## 디자인 톤
+## 테스트용 주소 옵션
 
-화이트/블루그레이 스튜디오 배경 + 블루 타이포 + 네온 그린 포인트 (스토리보드 프레임 25–28 기준).
-화면 문구는 일본어 + 영어.
+로컬 서버(`python -m http.server`)로 열 때 주소 뒤에 붙인다.
 
-## 사용 폰트 (Google Fonts, 모두 OFL 라이선스)
+- `?auto=1` 자동 플레이 (전부 성공)
+- `?from=3` 3번째 업무부터 시작 (1~5), `?from=finale`, `?from=report`
+- `&char=chajang` 캐릭터 고정 (`bujang`, `chajang`, `sinip`)
+- `?from=report&ok=10100&hr=0` 보고서 화면을 원하는 결과로 보기 (업무 5개 성공=1/실패=0, 홈런 여부)
 
-- Outfit — 영문 헤드라인·숫자 (브랜드 폰트 Altotype 대체용 기하학 산세리프)
-- Noto Sans JP — 일본어 전체
+## 배포
 
-코드를 고친 뒤 배포할 때는 `index.html`의 `?v=2`를 `?v=3`처럼 올려야 방문자 브라우저 캐시가 갱신됩니다.
-
-## 테스트용 URL 옵션
-
-- `?scene=select` / `?scene=game&char=chajang` / `?scene=result`: 특정 화면으로 바로 이동
-- `&auto=1`: 자동 플레이 (`&auto=2`: 항상 퍼펙트)
-- `&ff=10`: 10초 빨리감기
-- `&gauge=100`: 필살 게이지 가득
-- `&quota=99999`: 목표 실적 변경
+GitHub Pages(저장소 https://github.com/1sunJ/after-6-ny, `main` / root)를 켜면 `https://1sunj.github.io/after-6-ny/`에서 열린다. 고친 내용이 바로 안 보이면 브라우저에서 Ctrl+Shift+R로 새로고침한다.

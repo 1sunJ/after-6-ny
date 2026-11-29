@@ -1,153 +1,176 @@
-// ─────────────────────────────────────────────────────────────
-//  임시 음원: Web Audio API로 직접 합성 (외부 파일/라이선스 없음)
-//  나중에 실제 음원을 쓰려면 Sound.playFile()로 교체하면 됩니다.
-// ─────────────────────────────────────────────────────────────
+/* 사운드: 외부 음원 없이 Web Audio로 합성.
+   나중에 진짜 음원을 쓰려면 Sfx.* 안에서 파일을 재생하도록 바꾸면 된다. */
 
-const Sound = (() => {
-  let ctx = null, master, bgmBus, sfxBus, noiseBuf;
-  let muted = false;
-  try { muted = localStorage.getItem('after6-muted') === '1'; } catch (e) {}
+const Audio_ = (() => {
+  let ctx = null, master = null, bgmBus = null, sfxBus = null, noiseBuf = null;
 
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.ratio.value = 4;
+    master = ctx.createGain(); master.gain.value = 0.9;
+    master.connect(comp); comp.connect(ctx.destination);
     bgmBus = ctx.createGain(); bgmBus.gain.value = 0.32; bgmBus.connect(master);
-    sfxBus = ctx.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(master);
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8; sfxBus.connect(master);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
 
-  const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  const now = () => ctx.currentTime;
 
-  function tone({ freq, dur = 0.2, type = 'square', vol = 0.3, when = 0, glide = null, attack = 0.005, bus = sfxBus, filter = null }) {
-    if (!ctx) return;
-    const t = ctx.currentTime + when;
-    const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t);
-    if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + dur);
-    const g = ctx.createGain();
+  function env(g, t, a, peak, dec, sus = 0.0001) {
+    g.gain.cancelScheduledValues(t);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    let node = o;
-    if (filter) {
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filter;
-      o.connect(f); node = f;
-    }
-    node.connect(g); g.connect(bus);
-    o.start(t); o.stop(t + dur + 0.05);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(Math.max(sus, 0.0001), t + a + dec);
   }
 
-  function noise({ dur = 0.2, vol = 0.3, when = 0, type = 'bandpass', freq = 1000, q = 1, sweep = null, bus = sfxBus, attack = 0.003 }) {
+  function tone({ type = 'sine', f = 440, f2 = null, t = null, a = 0.005, d = 0.2, v = 0.3, bus = null, lp = null }) {
     if (!ctx) return;
-    const t = ctx.currentTime + when;
+    t = t ?? now(); bus = bus || sfxBus;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + a + d);
+    let last = o;
+    if (lp) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; o.connect(fl); last = fl; }
+    last.connect(g); g.connect(bus);
+    env(g, t, a, v, d);
+    o.start(t); o.stop(t + a + d + 0.05);
+  }
+
+  function noise({ t = null, a = 0.002, d = 0.1, v = 0.3, type = 'bandpass', f = 2000, q = 1, f2 = null, bus = null }) {
+    if (!ctx) return;
+    t = t ?? now(); bus = bus || sfxBus;
     const s = ctx.createBufferSource(); s.buffer = noiseBuf;
-    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
-    if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, t + dur);
+    const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
+    if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + a + d);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(bus);
-    s.start(t, Math.random()); s.stop(t + dur + 0.05);
+    s.connect(fl); fl.connect(g); g.connect(bus);
+    env(g, t, a, v, d);
+    s.start(t, Math.random() * 0.5); s.stop(t + a + d + 0.05);
   }
 
-  // ── 효과음 ─────────────────────────────────────
-  const sfx = {
-    click() { tone({ freq: 880, dur: 0.06, type: 'square', vol: 0.15 }); tone({ freq: 1320, dur: 0.06, type: 'square', vol: 0.1, when: 0.04 }); },
-    select() { [72, 76, 79].forEach((n, i) => tone({ freq: midi(n), dur: 0.1, type: 'square', vol: 0.12, when: i * 0.05 })); },
-    throw() { noise({ dur: 0.25, vol: 0.25, freq: 600, sweep: 2400, q: 2 }); },
-    swing() { noise({ dur: 0.18, vol: 0.35, freq: 1800, sweep: 400, q: 1.5 }); },
-    hit() { // カキーン
-      noise({ dur: 0.04, vol: 0.9, type: 'highpass', freq: 2000 });
-      [2093, 3136, 4186].forEach((f, i) => tone({ freq: f, dur: 0.45 - i * 0.1, type: 'sine', vol: 0.35 / (i + 1) }));
-      tone({ freq: 180, dur: 0.12, type: 'triangle', vol: 0.5, glide: 60 });
-    },
-    homerun() {
-      sfx.hit();
-      tone({ freq: 90, dur: 0.6, type: 'sine', vol: 0.8, glide: 40, when: 0.02 }); // ドーン
-      noise({ dur: 2.2, vol: 0.35, freq: 900, q: 0.6, when: 0.15, attack: 0.4 }); // 함성
-      [72, 76, 79, 84].forEach((n, i) => tone({ freq: midi(n), dur: 0.3, type: 'sawtooth', vol: 0.12, when: 0.3 + i * 0.09, filter: 2400 }));
-    },
-    foul() { noise({ dur: 0.05, vol: 0.5, type: 'highpass', freq: 1500 }); tone({ freq: 1400, dur: 0.15, type: 'sine', vol: 0.15 }); },
-    whiff() { // スカッ
-      noise({ dur: 0.3, vol: 0.4, freq: 2500, sweep: 300, q: 1 });
-      tone({ freq: 300, dur: 0.5, type: 'sawtooth', vol: 0.12, glide: 90, when: 0.1, filter: 900 });
-    },
-    strike() { tone({ freq: 220, dur: 0.35, type: 'square', vol: 0.18, filter: 1200 }); tone({ freq: 165, dur: 0.45, type: 'square', vol: 0.18, when: 0.18, filter: 1200 }); },
-    tick() { tone({ freq: 2200, dur: 0.03, type: 'square', vol: 0.08 }); },
-    chime() { [76, 72, 74, 67].forEach((n, i) => tone({ freq: midi(n), dur: 0.5, type: 'sine', vol: 0.25, when: i * 0.32 })); },
-    cutin() {
-      noise({ dur: 0.5, vol: 0.4, freq: 300, sweep: 5000, q: 1 });
-      tone({ freq: 55, dur: 1.8, type: 'sine', vol: 0.9, when: 0.35 });          // 징
-      tone({ freq: 110, dur: 1.4, type: 'triangle', vol: 0.3, when: 0.35 });
-      noise({ dur: 1.4, vol: 0.2, freq: 400, q: 3, when: 0.35 });
-      [60, 63, 67, 72].forEach((n, i) => tone({ freq: midi(n), dur: 0.6, type: 'sawtooth', vol: 0.12, when: 0.9 + i * 0.07, filter: 2000 }));
-    },
-    gaugeFull() { [79, 84, 91].forEach((n, i) => tone({ freq: midi(n), dur: 0.12, type: 'square', vol: 0.12, when: i * 0.06 })); },
-    fanfare() {
-      const seq = [[67, 0, 0.15], [67, 0.15, 0.15], [67, 0.3, 0.15], [72, 0.45, 0.6], [76, 1.05, 0.2], [79, 1.25, 0.9]];
-      seq.forEach(([n, w, d]) => { tone({ freq: midi(n), dur: d + 0.1, type: 'sawtooth', vol: 0.18, when: w, filter: 2600 }); tone({ freq: midi(n - 12), dur: d + 0.1, type: 'square', vol: 0.08, when: w }); });
-      noise({ dur: 2.5, vol: 0.25, freq: 900, q: 0.6, attack: 0.3 });
-    },
-    sad() { // 뿌-뿌-뿌-뿌우우
-      [[63, 0, 0.35], [62, 0.4, 0.35], [61, 0.8, 0.35], [60, 1.2, 1.2]].forEach(([n, w, d]) =>
-        tone({ freq: midi(n - 12), dur: d, type: 'sawtooth', vol: 0.22, when: w, filter: 700, glide: w > 1 ? midi(n - 13) : null }));
-    },
-  };
+  /* ---------- BGM: 짧은 루프 스텝 시퀀서 ---------- */
+  const N = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  // 코드: Am7 – Fmaj7 – C – G (사무실 펑크 느낌)
+  const PROG = [[57, 60, 64, 67], [53, 57, 60, 64], [48, 55, 60, 64], [55, 59, 62, 67]];
+  const BASS = [45, 41, 36, 43];
+  let bpm = 124, playing = false, step = 0, nextT = 0, timer = null, mode = 'groove';
 
-  // ── BGM (오리지널 쇼와풍 응원가 루프) ──────────
-  // 8분음표 32스텝 = 4마디, 코드 C-F-G-C
-  const SONG = {
-    melody: [72, 76, 79, 76, 84, null, 79, null, 77, 76, 74, 72, 74, null, null, null,
-      72, 76, 79, 76, 84, null, 86, 84, 83, 79, 81, 83, 84, null, null, null],
-    chords: [48, 53, 55, 48],
-  };
-  const MINOR = { 76: 75, 81: 80, 83: 82, 88: 87, 64: 63 };
-  let bgm = null;
+  function scheduleStep(s, t) {
+    const bar = Math.floor(s / 16) % 4, i = s % 16;
+    const spb = 60 / bpm / 4;
+    if (mode === 'tension') {
+      if (i === 0 || i === 3) tone({ f: 62, f2: 40, t, d: 0.22, v: i === 0 ? 0.9 : 0.6, bus: bgmBus });
+      if (i === 0 && bar % 2 === 0) tone({ type: 'sine', f: N(81), t, a: 0.6, d: 1.6, v: 0.05, bus: bgmBus });
+      return;
+    }
+    // kick
+    if (i % 4 === 0) tone({ f: 130, f2: 42, t, d: 0.18, v: 0.95, bus: bgmBus });
+    // clap
+    if (i === 4 || i === 12) noise({ t, d: 0.12, v: 0.35, f: 1400, q: 0.8, bus: bgmBus });
+    // hat
+    if (i % 2 === 0) noise({ t, d: i % 4 === 2 ? 0.06 : 0.025, v: i % 4 === 2 ? 0.16 : 0.08, type: 'highpass', f: 8000, bus: bgmBus });
+    // bass
+    if ([0, 3, 6, 10, 11, 14].includes(i)) {
+      const oct = i === 11 ? 12 : 0;
+      tone({ type: 'sawtooth', f: N(BASS[bar] + oct), t, a: 0.004, d: spb * 1.6, v: 0.22, lp: 520, bus: bgmBus });
+    }
+    // 오프비트 코드 스탭
+    if (i === 2 || i === 6 || i === 10 || i === 14) {
+      for (const m of PROG[bar]) tone({ type: 'square', f: N(m + 12), t, a: 0.003, d: 0.09, v: 0.028, lp: 2400, bus: bgmBus });
+    }
+    // 마림바 같은 장식
+    if (i === 15 && bar === 3) {
+      [79, 76, 74].forEach((m, k) => tone({ type: 'sine', f: N(m), t: t + k * spb * 0.5, d: 0.18, v: 0.08, bus: bgmBus }));
+    }
+  }
 
-  function startBgm(mode = 'title') {
+  function tick() {
+    while (nextT < now() + 0.12) {
+      scheduleStep(step, nextT);
+      nextT += 60 / bpm / 4;
+      step++;
+    }
+  }
+
+  function bgm(on, opts = {}) {
     if (!ctx) return;
-    if (bgm && bgm.mode === mode) return;
-    stopBgm();
-    const tempo = { title: 128, game: 150, overtime: 168 }[mode] || 140;
-    const minor = mode === 'overtime';
-    const step = 60 / tempo / 2;
-    bgm = { mode, next: ctx.currentTime + 0.1, i: 0, timer: null };
-    const b = bgm;
-    b.timer = setInterval(() => {
-      while (b.next < ctx.currentTime + 0.2) {
-        const i = b.i % 32, when = b.next - ctx.currentTime;
-        let m = SONG.melody[i];
-        if (m != null && minor) m = MINOR[m] || m;
-        if (m != null && mode !== 'title') tone({ freq: midi(m), dur: step * 1.6, type: 'sawtooth', vol: 0.16, when, filter: 2200, bus: bgmBus });
-        if (m != null && mode === 'title' && i % 2 === 0) tone({ freq: midi(m), dur: step * 1.8, type: 'triangle', vol: 0.2, when, bus: bgmBus });
-        const root = SONG.chords[Math.floor(i / 8)];
-        const bass = (i % 2 === 0) ? root - 12 : root - 5;
-        tone({ freq: midi(bass), dur: step * 0.9, type: 'triangle', vol: 0.35, when, bus: bgmBus });
-        if (i % 4 === 0) tone({ freq: 140, dur: 0.12, type: 'sine', vol: 0.6, when, glide: 45, bus: bgmBus }); // kick
-        if (i % 8 === 4) noise({ dur: 0.14, vol: 0.28, freq: 1800, q: 0.8, when, bus: bgmBus });            // snare
-        if (mode !== 'title') noise({ dur: 0.03, vol: 0.08, type: 'highpass', freq: 7000, when, bus: bgmBus }); // hat
-        b.next += step; b.i++;
-      }
-    }, 25);
+    if (opts.bpm) bpm = opts.bpm;
+    if (opts.mode) mode = opts.mode;
+    if (on && !playing) {
+      playing = true; step = 0; nextT = now() + 0.05;
+      bgmBus.gain.cancelScheduledValues(now());
+      bgmBus.gain.setValueAtTime(0.32, now());
+      timer = setInterval(tick, 25);
+    } else if (!on && playing) {
+      playing = false; clearInterval(timer);
+    }
+  }
+  function duck(level = 0.12, ms = 400) {
+    if (!ctx) return;
+    bgmBus.gain.setTargetAtTime(level, now(), 0.05);
+    if (ms) bgmBus.gain.setTargetAtTime(0.32, now() + ms / 1000, 0.15);
   }
 
-  function stopBgm() { if (bgm) { clearInterval(bgm.timer); bgm = null; } }
-
-  function setMuted(v) {
-    muted = v;
-    try { localStorage.setItem('after6-muted', v ? '1' : '0'); } catch (e) {}
-    if (master) master.gain.setTargetAtTime(v ? 0 : 0.8, ctx.currentTime, 0.02);
-  }
-
-  return {
-    init, sfx, startBgm, stopBgm,
-    play(name) { if (sfx[name]) sfx[name](); },
-    get muted() { return muted; },
-    toggleMute() { setMuted(!muted); },
-  };
+  return { init, tone, noise, bgm, duck, N, get ctx() { return ctx; } };
 })();
+
+const Sfx = {
+  press() { Audio_.tone({ type: 'triangle', f: 880, f2: 660, d: 0.06, v: 0.12 }); },
+  whoosh() { Audio_.noise({ d: 0.28, v: 0.3, f: 600, f2: 3200, q: 0.7 }); },
+  wipe() { Audio_.noise({ d: 0.32, v: 0.22, f: 3000, f2: 500, q: 0.6 }); },
+  ding() {
+    if (!Audio_.ctx) return;
+    const t = Audio_.ctx.currentTime;
+    Audio_.tone({ f: Audio_.N(88), t, d: 1.2, v: 0.22 });
+    Audio_.tone({ f: Audio_.N(84), t: t + 0.32, d: 1.4, v: 0.22 });
+  },
+  crack() {
+    Audio_.noise({ d: 0.07, v: 0.9, type: 'highpass', f: 1800 });
+    Audio_.tone({ type: 'square', f: 1900, f2: 400, d: 0.05, v: 0.2 });
+    Audio_.tone({ f: 180, f2: 60, d: 0.12, v: 0.6 });
+  },
+  bigCrack() {
+    Sfx.crack();
+    Audio_.noise({ d: 0.6, v: 0.5, type: 'lowpass', f: 900 });
+    Audio_.tone({ f: 90, f2: 30, d: 0.5, v: 0.8 });
+  },
+  slap() { Audio_.noise({ d: 0.09, v: 0.6, f: 900, q: 1.2 }); },
+  stamp() {
+    Audio_.tone({ f: 150, f2: 55, d: 0.16, v: 0.9 });
+    Audio_.noise({ d: 0.05, v: 0.5, type: 'lowpass', f: 1200 });
+  },
+  ok() {
+    if (!Audio_.ctx) return;
+    const t = Audio_.ctx.currentTime;
+    [76, 79, 84].forEach((m, i) => Audio_.tone({ type: 'triangle', f: Audio_.N(m), t: t + i * 0.07, d: 0.3, v: 0.16 }));
+  },
+  ng() {
+    if (!Audio_.ctx) return;
+    const t = Audio_.ctx.currentTime;
+    Audio_.tone({ type: 'square', f: 196, t, d: 0.18, v: 0.1, lp: 1200 });
+    Audio_.tone({ type: 'square', f: 147, t: t + 0.16, d: 0.32, v: 0.1, lp: 1200 });
+  },
+  tick() { Audio_.noise({ d: 0.02, v: 0.35, type: 'highpass', f: 5000 }); Audio_.tone({ f: 2400, d: 0.02, v: 0.05 }); },
+  beep(hi) { Audio_.tone({ type: 'sine', f: hi ? 1760 : 880, d: hi ? 0.5 : 0.12, v: 0.2 }); },
+  ping() {
+    if (!Audio_.ctx) return;
+    const t = Audio_.ctx.currentTime;
+    Audio_.tone({ f: 1320, t, d: 0.12, v: 0.14 });
+    Audio_.tone({ f: 1760, t: t + 0.08, d: 0.2, v: 0.12 });
+  },
+  pop() { Audio_.tone({ f: 420, f2: 160, d: 0.08, v: 0.6 }); Audio_.noise({ d: 0.04, v: 0.4, f: 1200 }); },
+  thud() { Audio_.tone({ f: 120, f2: 50, d: 0.12, v: 0.6 }); },
+  blink() { Audio_.noise({ d: 0.1, v: 0.4, type: 'lowpass', f: 700 }); },
+  step() { Audio_.noise({ d: 0.03, v: 0.12, type: 'lowpass', f: 500 }); },
+  cheer() {
+    if (!Audio_.ctx) return;
+    const t = Audio_.ctx.currentTime;
+    for (let i = 0; i < 6; i++) Audio_.noise({ t: t + i * 0.12, a: 0.2, d: 1.2, v: 0.12, f: 900 + Math.random() * 1400, q: 0.5 });
+  },
+};
