@@ -4,6 +4,7 @@
 
 - 실행·흐름·고치는 곳은 `README.md`를 볼 것.
 - 저장소: https://github.com/1sunJ/after-6-ny (원격 이름 `mine`). `origin`은 친구 저장소(YANGNYOUNG/baseball-game)이고 push하지 않는다.
+- 배포: GitHub Pages(`main` / root) → **https://after6.sunlab.io.kr** (`CNAME`, 사용자가 GitHub에서 직접 만듦. 지우지 말 것). GitHub 웹에서 직접 커밋하는 일이 있으니 push 전에 `git fetch mine` 후 필요하면 rebase.
 - 예전 모바일·일본어 버전은 친구 요청으로 지웠다. 버전을 나누지 않고 이 게임 하나만 관리한다(예전 코드는 git 기록 f02f6b8에 남아 있음).
 
 ## 구조
@@ -28,7 +29,16 @@
 - `js/editor.js`: E로 켜는 디자이너용 편집 모드. 요소의 선택자(장면 클래스부터 이어진 클래스 경로)에 `translate`·`font-size`·`scale`·`letter-spacing`·`line-height`를 `!important`로 덮어쓴다.
 - 결과는 `js/custom.js`의 `CUSTOM` 객체(선택자 → 속성)로 저장되고, 게임 시작 시 `<style id="custom-style">`로 적용된다. 친구가 이 파일을 직접 고칠 수 있다.
 - 편집 중에는 `Clock.pause()`로 게임 시간이 멈춘다. 게임 타이밍 코드는 `performance.now()` 대신 `Clock.now()`를, 대기는 `wait()`(일시정지 반영)를 쓸 것.
-- 요소의 클래스 이름을 바꾸면 `custom.js`의 해당 수정이 더 이상 적용되지 않는다. 클래스를 바꿀 땐 `custom.js`도 같이 고친다.
+- 요소의 클래스 이름이나 DOM 구조(부모-자식 관계)를 바꾸면 `custom.js`의 해당 선택자가 더 이상 맞지 않는다. 바꿀 땐 `custom.js`도 같이 고친다. 선택자는 `#stage > .장면 > .요소 > ...` 형태의 직계 자식 경로다.
+- `translate`는 CSS 위치에 더해지는 이동량이다. CSS에서 그 요소의 위치를 바꾸면 수정값과 합쳐진 결과가 달라지니 둘을 같이 본다.
+- 열기: E 키(한글 입력 상태의 ㄷ 포함) 또는 주소에 `&edit=1`. 수정은 브라우저 localStorage(`after6-custom-draft`)에 임시 저장되고, S를 눌러야 `custom.js`로 내려받아진다.
+
+### 친구가 custom.js를 주면 (작업 순서)
+
+1. 받은 파일 내용을 `js/custom.js`에 그대로 덮어쓴다(`const CUSTOM = {...}` 형식인지 확인).
+2. 로컬 서버를 켜고 수정된 선택자가 있는 장면을 헤드리스로 찍어 확인한다. 선택자의 장면 클래스로 장면을 찾는다: `.title`/`.select` = 주소 옵션 없이 시작, `.intro`·`.g-elevator` 등 = `?from=1~5`, `.finale-card`·`.pitch` = `?from=finale`, `.report-scene` = `?from=report`.
+3. 각 선택자가 실제 요소에 걸리는지 본다: 해당 장면에서 `document.querySelectorAll(선택자).length > 0` (tools/edit.mjs의 eval).
+4. 겹침·화면 밖으로 나감이 없으면 커밋하고 `git fetch mine` → `git push mine main`.
 
 ## Figma
 
@@ -41,5 +51,9 @@
 python -m http.server 8765 --bind 127.0.0.1
 ```
 
-- `?auto=1` 자동 플레이, `?from=3` 3번째 업무부터, `?from=finale`, `?from=report&ok=10100&hr=0`, `&char=bujang|chajang|sinip`.
-- 화면 확인은 헤드리스 Chrome(CDP) 스크린샷으로 한다. 파일 더블클릭(file://)으로도 실행된다.
+- `?auto=1` 자동 플레이, `?from=3` 3번째 업무부터, `?from=finale`, `?from=report&ok=10100&hr=0`, `&char=bujang|chajang|sinip`, `&edit=1` 편집 모드 자동 켜기.
+- 화면 확인은 헤드리스 Chrome(CDP) 스크린샷으로 한다(`tools/`, Node 22 내장 WebSocket 사용, Chrome 경로는 Windows 기준). 파일 더블클릭(file://)으로도 실행된다.
+  - `node tools/shot.mjs <url> <출력폴더> '[[ms,"shot","이름"],[ms,"key","Space"]]'` 시간별 스크린샷·키 입력
+  - `node tools/edit.mjs <url> <출력폴더> '[[ms,"key","KeyE"],[ms,"click",x,y],[ms,"drag",x1,y1,x2,y2],[ms,"wheel",x,y,dy,"shift"],[ms,"eval","js식"],[ms,"shot","이름"]]'` 편집 모드·마우스 테스트
+  - `python tools/sheet.py <폴더> <접두어>` 스크린샷을 12장씩 한 장으로 모아 보기
+  - 장면 전환이 겹치는 테스트는 동시에 돌리지 말고 하나씩 돌린다.

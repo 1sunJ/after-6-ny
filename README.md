@@ -63,6 +63,7 @@
 
 - 왼쪽 아래 패널에 선택한 요소의 글씨 크기·위치·자간·행간이 숫자로 나온다. 수정한 값은 초록색이다.
 - 원하는 장면은 주소로 바로 연다. 예: `?from=report`(보고서), `?from=3`(13:00 회의). 장면이 나오면 E.
+- E가 안 먹으면 주소 끝에 `&edit=1`을 붙인다(예: `?from=report&edit=1`). 몇 초 뒤 편집 모드가 자동으로 켜진다. 업로드 직후라면 Ctrl+Shift+R로 새로고침부터 한다.
 - 수정은 브라우저에 임시 저장되어 새로고침해도 남는다. **게임에 영구 반영하려면** S로 받은 `custom.js`를 `js/custom.js`에 덮어쓰고 커밋한다.
 - 날아오는 서류·공처럼 게임 중 움직이는 물체는 코드가 위치를 정해서 옮겨도 소용없다(크기는 바뀐다).
 
@@ -91,4 +92,7 @@
 
 ## 배포
 
-GitHub Pages(저장소 https://github.com/1sunJ/after-6-ny, `main` / root)를 켜면 `https://1sunj.github.io/after-6-ny/`에서 열린다. 고친 내용이 바로 안 보이면 브라우저에서 Ctrl+Shift+R로 새로고침한다.
+GitHub Pages(저장소 https://github.com/1sunJ/after-6-ny, `main` / root)로 배포한다. 주소는 **https://after6.sunlab.io.kr** (커스텀 도메인, 저장소의 `CNAME` 파일).
+
+- `main`에 올리면 1~2분 뒤 반영된다. 브라우저가 파일을 최대 10분 저장하므로 안 바뀌어 보이면 Ctrl+Shift+R.
+- 편집 모드에서 받은 `custom.js`는 GitHub 웹에서 `js/custom.js`를 열어 연필(✏️) 버튼 → 내용 전체 교체 → Commit changes 하면 된다.

@@ -1,7 +1,7 @@
 /* =========================================================
    편집 모드 — 게임 화면에서 바로 위치·글씨 크기·간격을 고친다.
 
-   E          편집 모드 켜기/끄기 (켜면 게임이 멈춘다)
+   E          편집 모드 켜기/끄기 (켜면 게임이 멈춘다). 주소에 ?edit=1 을 붙여도 켜진다
    클릭        요소 선택 (Alt+클릭 또는 [ 키 = 바깥 요소 선택)
    드래그      위치 이동         방향키 1px / Shift+방향키 10px
    휠          글씨 크기 (글자가 없는 요소는 크기 배율)   Shift+휠 = 미세 조절
@@ -209,7 +209,8 @@ ${body}
 
   /* ---------- 입력 ---------- */
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyE' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
+    const isE = e.code === 'KeyE' || e.key === 'e' || e.key === 'E' || e.key === 'ㄷ'; // 한글 입력 상태 포함
+    if (isE && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
     if (!st.on) return;
     e.preventDefault(); e.stopImmediatePropagation(); // 편집 중에는 게임에 키를 넘기지 않는다
     const step = e.shiftKey ? 10 : 1;
@@ -289,6 +290,11 @@ ${body}
       setProp('scale', ns === 1 ? null : String(ns));
     }
   }, { passive: false, capture: true });
+
+  // 주소에 ?edit=1 을 붙이면 장면이 나온 뒤 편집 모드가 자동으로 켜진다 (E 키가 안 먹을 때)
+  if (new URLSearchParams(location.search).get('edit') === '1') {
+    setTimeout(() => { if (!st.on) toggle(); }, Number(new URLSearchParams(location.search).get('editDelay')) || 4500);
+  }
 
   return {
     get on() { return st.on; },
