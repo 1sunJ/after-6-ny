@@ -2,7 +2,7 @@
 
 사회인 야구팀 **after 6**(퇴근 후 야구를 '진지한 업무'로 대하는 직장인 팀) 브랜딩용 PC 게임. 디자인 전공 친구의 학교 과제(GRAPHIC DESIGN 2: AI LAB)이고, PT에서 1분 동안 시연한다.
 
-- 실행·흐름·고치는 곳은 `README.md`를 볼 것.
+- `README.md`는 친구(디자이너)용으로 짧게 유지한다. 개발 정보는 이 파일에 적는다.
 - 저장소: https://github.com/1sunJ/after-6-ny (원격 이름 `mine`). `origin`은 친구 저장소(YANGNYOUNG/baseball-game)이고 push하지 않는다.
 - 배포: GitHub Pages(`main` / root) → **https://after6.sunlab.io.kr** (`CNAME`, 사용자가 GitHub에서 직접 만듦. 지우지 말 것). GitHub 웹에서 직접 커밋하는 일이 있으니 push 전에 `git fetch mine` 후 필요하면 rebase.
 - 예전 모바일·일본어 버전은 친구 요청으로 지웠다. 버전을 나누지 않고 이 게임 하나만 관리한다(예전 코드는 git 기록 f02f6b8에 남아 있음).
@@ -12,6 +12,9 @@
 - DOM + CSS + 바닐라 JS, 클래식 `<script>`(전역 공유). 1920×1080 고정 스테이지를 화면에 맞춰 축소한다. 빌드 도구 없음.
 - 흐름: 타이틀 → 선발 사원 선택 → 업무 미니게임 5개(09:00 엘리베이터, 10:30 기획안 타격, 13:00 회의 눈싸움, 15:00 결재 캐치, 17:59 정시 퇴근) → 18:00 피날레 홈런 타석 → 업무 성과 보고서.
 - 문구·난이도는 전부 `js/config.js`(`BRAND`, `PLAYERS`, `TASKS`, `UI`, `FINALE`, `GRADES`, `TUNE`).
+- 파일: `js/games.js` 미니게임 5개, `js/scenes.js` 타이틀·선택·업무 지시 카드·도장·피날레·보고서, `js/core.js` 배율·루프·입력·Doll, `js/audio.js` Web Audio 합성 BGM·효과음, `js/editor.js`+`js/custom.js` 편집 모드, `css/style.css`.
+- 에셋: `assets/chars/{bujang,chajang,sinip}/` 포즈 6종(차장·신입은 원본 해상도가 낮다, 약 600px), `assets/photo/NN.jpg`, `assets/props/`, `assets/brand/`, `assets/fonts/`.
+- 실패해도 다음 업무로 넘어가고, 실패 장면에도 따로 개그 문구가 있다. 전체 약 55초.
 
 ## 지켜야 할 것
 
