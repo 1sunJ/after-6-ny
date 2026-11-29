@@ -9,8 +9,9 @@
    G          같은 종류 전부 / 이것만 바꾸기 전환
    Delete     선택한 요소의 수정 되돌리기
    Ctrl+Z     실행 취소
-   S          저장: custom.js 내려받기 → js 폴더의 custom.js 에 덮어쓰기
+   S          저장: custom.js 내려받기 → js 폴더의 custom.js 에 덮어쓰기 (패널의 버튼도 같음)
    R          저장 안 한 수정 전부 버리기
+   단축키는 한글 입력 상태(ㄷ·ㄴ·ㄱ·ㅎ·ㅋ)에서도 먹는다
 
    수정값은 브라우저에도 임시 저장되어 새로고침해도 남는다.
    게임에 영구 반영되는 건 js/custom.js 파일이다.
@@ -100,9 +101,15 @@ const Editor = (() => {
   const ui = document.createElement('div');
   ui.id = 'editor-ui';
   ui.innerHTML = `<div class="ed-box ed-hover"></div><div class="ed-box ed-sel"></div>
-    <div class="ed-panel"></div><div class="ed-toast"></div>`;
+    <div class="ed-panel"><div class="ed-body"></div>
+      <div class="ed-actions"><button type="button" class="ed-btn ed-save">custom.js 내려받기 (S)</button><button type="button" class="ed-btn ed-copy">내용 복사</button></div></div>
+    <div class="ed-toast"></div>`;
   document.body.appendChild(ui);
   const [boxHover, boxSel, panel, toastEl] = ui.children;
+  const panelBody = panel.querySelector('.ed-body');
+  // 패널 내용은 매 프레임 다시 그리므로 버튼은 그 바깥(.ed-actions)에 고정해 둔다
+  panel.querySelector('.ed-save').addEventListener('click', () => download());
+  panel.querySelector('.ed-copy').addEventListener('click', () => copy());
 
   function place(box, node) {
     if (!node || !node.isConnected) { box.style.display = 'none'; return; }
@@ -130,7 +137,7 @@ const Editor = (() => {
   }
   function renderPanel() {
     const n = Object.keys(data).length;
-    panel.innerHTML = `<div class="ed-title">편집 모드 <span>${dirty ? `저장 안 한 수정 ${n}곳` : `수정 ${n}곳 · 저장됨`}</span></div>
+    panelBody.innerHTML = `<div class="ed-title">편집 모드 <span>${dirty ? `저장 안 한 수정 ${n}곳` : `수정 ${n}곳 · 저장됨`}</span></div>
       ${info()}
       <div class="ed-help">
         <b>클릭</b> 선택 · <b>Alt+클릭</b> 바깥 요소 · <b>드래그/방향키</b> 이동<br>
@@ -190,44 +197,62 @@ const Editor = (() => {
     }
   }
 
-  function download() {
+  function fileText() {
     const body = Object.entries(data).map(([sel, p]) =>
       `  ${JSON.stringify(sel)}: {\n${Object.entries(p).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join('\n')}\n  },`).join('\n');
-    const text = `/* 편집 모드(E)에서 저장한 디자인 수정값.
+    return `/* 편집 모드(E)에서 저장한 디자인 수정값.
    이 파일을 js/custom.js 에 덮어쓰면 게임에 반영된다. 직접 고쳐도 된다. */
 const CUSTOM = {
 ${body}
 };
 `;
+  }
+  function download() {
+    const text = fileText();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
     a.download = 'custom.js';
     document.body.appendChild(a); a.click(); a.remove();
     dirty = false;
-    toast('custom.js 를 내려받았어요. js 폴더의 custom.js 에 덮어쓰세요.');
+    toast('custom.js 를 내려받았어요(다운로드 폴더). js 폴더의 custom.js 에 덮어쓰세요.');
+  }
+  // 내려받기가 막히는 브라우저용: 파일 내용을 복사해 GitHub 웹의 js/custom.js 에 붙여 넣는다
+  async function copy() {
+    const text = fileText();
+    try { await navigator.clipboard.writeText(text); }
+    catch (err) {
+      const t = document.createElement('textarea');
+      t.value = text; ui.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove();
+    }
+    dirty = false;
+    toast('custom.js 내용을 복사했어요. js/custom.js 내용을 전부 지우고 붙여 넣으세요.');
   }
 
   /* ---------- 입력 ---------- */
+  // 한글 입력 상태에서는 e.code 가 비거나 엉뚱할 수 있어서 글자(e.key)로도 키를 알아본다
+  const HANGUL = { 'ㄷ': 'KeyE', 'ㄴ': 'KeyS', 'ㄱ': 'KeyR', 'ㅎ': 'KeyG', 'ㅋ': 'KeyZ' };
+  const keyCode = (e) => HANGUL[e.key] || (/^[a-z]$/i.test(e.key) ? `Key${e.key.toUpperCase()}` : e.code);
   addEventListener('keydown', (e) => {
-    const isE = e.code === 'KeyE' || e.key === 'e' || e.key === 'E' || e.key === 'ㄷ'; // 한글 입력 상태 포함
-    if (isE && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
+    const code = keyCode(e);
+    if (code === 'KeyE' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
     if (!st.on) return;
     e.preventDefault(); e.stopImmediatePropagation(); // 편집 중에는 게임에 키를 넘기지 않는다
     const step = e.shiftKey ? 10 : 1;
     if (e.code.startsWith('Arrow') && st.sel) {
       remember();
       moveBy(e.code === 'ArrowLeft' ? -step : e.code === 'ArrowRight' ? step : 0, e.code === 'ArrowUp' ? -step : e.code === 'ArrowDown' ? step : 0);
-    } else if ((e.code === 'KeyZ') && (e.ctrlKey || e.metaKey)) {
+    } else if ((code === 'KeyZ') && (e.ctrlKey || e.metaKey)) {
       if (st.undo.length) { data = st.undo.pop(); apply(); saveDraft(); toast('실행 취소'); }
-    } else if (e.code === 'KeyG') {
+    } else if (code === 'KeyG') {
       st.only = !st.only; toast(st.only ? '이 요소만 바꿔요' : '같은 종류를 전부 바꿔요');
     } else if ((e.code === 'Delete' || e.code === 'Backspace') && st.sel) {
       remember(); delete data[key()]; apply(); saveDraft(); toast('이 요소를 원래대로 되돌렸어요');
     } else if (e.code === 'BracketLeft' && st.sel && st.sel.parentElement !== $stage) {
       st.sel = st.sel.parentElement;
-    } else if (e.code === 'KeyS') {
+    } else if (code === 'KeyS') {
       download();
-    } else if (e.code === 'KeyR') {
+    } else if (code === 'KeyR' && !e.ctrlKey && !e.metaKey) { // Ctrl/Cmd+R(새로고침)로 수정을 버리지 않게
       if (confirm('저장(내려받기) 안 한 수정을 전부 버리고 custom.js 상태로 돌아갈까요?')) {
         remember(); data = clone(base); apply();
         try { localStorage.removeItem(DRAFT_KEY); } catch (err) { /* 무시 */ }
