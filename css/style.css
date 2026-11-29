@@ -397,6 +397,13 @@ kbd {
 #editor-ui .ed-mode span, #editor-ui .ed-dim { color: #7b858d; }
 #editor-ui .ed-help { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.12); color: #c6d0d8; font-size: 12px; }
 #editor-ui .ed-help b { color: #fff; }
+#editor-ui .ed-actions { display: flex; gap: 8px; margin-top: 12px; }
+#editor-ui .ed-btn {
+  flex: 1; padding: 9px 10px; border: 0; border-radius: 8px; cursor: pointer;
+  font: 700 13px/1 'Pretendard', sans-serif; color: #1e2428; background: #5CFF68;
+}
+#editor-ui .ed-btn.ed-copy { flex: 0 0 auto; color: #fff; background: rgba(255,255,255,.14); }
+#editor-ui .ed-btn:hover { filter: brightness(1.08); }
 .ed-toast {
   position: fixed; left: 50%; top: 20px; transform: translateX(-50%); z-index: 10000; pointer-events: none; transition: opacity .3s;
   background: #5CFF68; color: #1e2428; font: 700 15px/1 'Pretendard', sans-serif; padding: 12px 18px; border-radius: 999px; opacity: 0;
