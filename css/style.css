@@ -87,7 +87,7 @@ kbd {
 .card.sel { border-color: var(--green); transform: translateY(-16px); box-shadow: 0 30px 60px rgba(30,40,60,.22); }
 .card-no { position: absolute; left: 22px; top: 6px; font: 640 120px/1 var(--en); color: var(--blue); letter-spacing: -.03em; }
 .card-en { position: absolute; right: 22px; top: 26px; font: 520 17px/1 var(--en); letter-spacing: .16em; color: var(--mute); text-align: right; }
-.card-role { position: absolute; left: 24px; top: 128px; font: 640 64px/1 var(--kr); letter-spacing: -.03em; }
+.card-role { position: absolute; left: 24px; top: 128px; font: 760 64px/1 var(--kr); letter-spacing: -.03em; }
 .card-stage { position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 574px; background: linear-gradient(180deg, transparent 46%, #EEF2F7 46%); }
 .card-no, .card-role, .card-en { z-index: 2; }
 .card:not(.sel) .card-stage img { filter: saturate(.4) opacity(.72); }
