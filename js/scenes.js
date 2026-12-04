@@ -448,50 +448,69 @@ function gradeStampSVG(grade) {
   </svg>`;
 }
 
-/* 타구 분포도 = 실제 플레이 기록. 플레이 하나가 타구 하나다.
-   하루 순서대로 왼쪽→오른쪽(엘리베이터, 서류 3장, 회의, 결재, 퇴근). 잘할수록 멀리 날아간다.
-   성공 = 초록(외야), 실패 = 오렌지(내야 땅볼), 마지막 타석 = 홈런이면 담장 밖, 아니면 K */
+/* 타구 분포도 (Figma 'work activity analysis' 시안 모양) = 실제 플레이 기록.
+   플레이 하나가 작은 점 무리 하나다. 하루 순서대로 왼쪽→오른쪽(엘리베이터, 서류 3장, 회의, 결재, 퇴근).
+   잘할수록 멀리 날아간다. 성공 = 초록(외야), 실패 = 오렌지(내야), 마지막 타석 = 파랑(홈런이면 담장 밖, 삼진이면 홈 근처) */
 function fanSVG(log) {
-  const W = 600, H = 640, cx = 300, cy = 560, R = 430;
-  const P = (deg, r) => [cx + Math.cos(deg * Math.PI / 180) * r, cy + Math.sin(deg * Math.PI / 180) * r];
-  const sector = (r, a0, a1) => { const [x0, y0] = P(a0, r), [x1, y1] = P(a1, r); return `M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 0 1 ${x1} ${y1} Z`; };
+  const W = 600, H = 640, cx = 300, cy = 560, R = 430, BAND = 52;
+  const rad = (d) => d * Math.PI / 180;
+  const P = (deg, r, ox = cx, oy = cy) => [ox + Math.cos(rad(deg)) * r, oy + Math.sin(rad(deg)) * r];
+  let seed = 11;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed % 10000) / 10000; };
 
+  // 바깥 부채꼴과, 같은 두께(BAND)로 안쪽으로 들어간 어두운 영역
+  const outer = (() => { const [x0, y0] = P(-135, R), [x1, y1] = P(-45, R); return `M ${cx} ${cy} L ${x0} ${y0} A ${R} ${R} 0 0 1 ${x1} ${y1} Z`; })();
+  const apexY = cy - BAND * Math.SQRT2;
+  const RI = R - BAND;
+  // 안쪽 왼쪽 변(꼭짓점에서 -135도)과 반지름 RI 원(중심 = 홈)의 교점
+  const ux = Math.cos(rad(-135)), uy = Math.sin(rad(-135));
+  const ay = apexY - cy; // 홈 기준 꼭짓점 y
+  const b = 2 * (uy * ay), c = ay * ay - RI * RI;
+  const t = (-b + Math.sqrt(b * b - 4 * c)) / 2;
+  const lx = cx + ux * t, ly = apexY + uy * t, rx = cx - ux * t;
+  const inner = `M ${cx} ${apexY} L ${lx} ${ly} A ${RI} ${RI} 0 0 1 ${rx} ${ly} Z`;
+
+  // 플레이 → 점 무리
   const plays = [];
   log.games.forEach((x) => {
     if (x.shots) x.shots.forEach((sh) => plays.push({ ok: sh.ok, q: sh.q }));
     else plays.push({ ok: x.ok, q: x.q });
   });
-  const A0 = -126, A1 = -54;
-  const dots = plays.map((pl, i) => {
+  const A0 = -128, A1 = -52;
+  const dots = [];
+  plays.forEach((pl, i) => {
     const a = A0 + (A1 - A0) * (i / (plays.length - 1));
-    const r = pl.ok ? R * (0.5 + 0.36 * pl.q) : R * (0.26 + 0.12 * ((i * 37) % 10) / 10);
-    return { p: P(a, r), ok: pl.ok, i };
+    const r = pl.ok ? R * (0.38 + 0.5 * pl.q) : R * (0.16 + 0.2 * rnd());
+    for (let k = 0; k < 4; k++) {
+      const rr = pl.ok ? r + (rnd() - 0.5) * R * 0.42 : r + (rnd() - 0.5) * R * 0.16;
+      dots.push({ p: P(a + (rnd() - 0.5) * 14, clamp(rr, R * 0.12, R * 1.03)), c: pl.ok ? '#5CFF68' : '#FF915A' });
+    }
   });
-  const [hx, hy] = log.homer ? P(-84, R * 1.06) : [cx, cy];
-  const cols = [-0.62, -0.31, 0.31, 0.62].map((f) => `<line x1="${cx + f * R * 0.5}" y1="${cy - R}" x2="${cx + f * R * 0.5}" y2="${cy}" stroke="#fff" stroke-opacity=".07" stroke-width="2"/>`).join('');
-  const trail = (d) => `<line x1="${cx}" y1="${cy}" x2="${d.p[0].toFixed(1)}" y2="${d.p[1].toFixed(1)}" stroke="${d.ok ? '#5CFF68' : '#FF915A'}" stroke-opacity=".45" stroke-width="2.5" ${d.ok ? '' : 'stroke-dasharray="3 7"'} stroke-linecap="round" class="fan-arc" style="animation-delay:${(0.3 + d.i * 0.08).toFixed(2)}s"/>`;
+  // 마지막 타석
+  const nSw = Math.max(1, log.swings.length);
+  for (let k = 0; k < 2 + nSw * 2; k++) {
+    const p = log.homer
+      ? (k < 2 ? P(-78 + (rnd() - 0.5) * 24, R * (1.04 + rnd() * 0.06)) : P(-90 + (rnd() - 0.5) * 60, R * (0.3 + rnd() * 0.6)))
+      : P(-90 + (rnd() - 0.5) * 40, R * (0.14 + rnd() * 0.2));
+    dots.push({ p, c: '#1E8BFF' });
+  }
+  for (let i = dots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [dots[i], dots[j]] = [dots[j], dots[i]]; }
+
+  const cols = [-0.6, -0.3, 0.3, 0.6].map((f) => `<line x1="${cx + f * RI * 0.62}" y1="${cy - R}" x2="${cx + f * RI * 0.62}" y2="${cy}" stroke="#fff" stroke-opacity=".07" stroke-width="2"/>`).join('');
+  const foul = (deg) => { const [x, y] = P(deg, R * 0.97); return `<line x1="${cx}" y1="${cy - 6}" x2="${x}" y2="${y}" stroke="#fff" stroke-opacity=".9" stroke-width="2"/>`; };
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
   <defs>
     <radialGradient id="fanIn" cx="${cx}" cy="${cy}" r="${R}" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#5DB9F2"/><stop offset=".35" stop-color="#3C6E8E"/><stop offset=".75" stop-color="#2F3A42"/><stop offset="1" stop-color="#2A3238"/>
+      <stop offset="0" stop-color="#6CC6FF"/><stop offset=".3" stop-color="#3F7798"/><stop offset=".62" stop-color="#303D46"/><stop offset="1" stop-color="#2A3238"/>
     </radialGradient>
-    <clipPath id="fanClip"><path d="${sector(R * 0.86, -131, -49)}"/></clipPath>
+    <clipPath id="fanClip"><path d="${inner}"/></clipPath>
   </defs>
-  <path d="${sector(R, -135, -45)}" fill="#22A3F5"/>
-  <path d="${sector(R * 0.86, -131, -49)}" fill="url(#fanIn)"/>
+  <path d="${outer}" fill="#22A3F5"/>
+  <path d="${inner}" fill="url(#fanIn)"/>
   <g clip-path="url(#fanClip)">${cols}</g>
-  <line x1="${cx}" y1="${cy}" x2="${P(-118, R * 0.97)[0]}" y2="${P(-118, R * 0.97)[1]}" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
-  <line x1="${cx}" y1="${cy}" x2="${P(-62, R * 0.97)[0]}" y2="${P(-62, R * 0.97)[1]}" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
-  <circle cx="${cx}" cy="${cy}" r="50" fill="#22A3F5"/>
-  <rect x="${cx - 19}" y="${cy - 19}" width="38" height="38" transform="rotate(45 ${cx} ${cy})" fill="#3C6E8E" opacity=".75"/>
-  ${dots.map(trail).join('')}
-  ${log.homer ? `<path d="M ${cx} ${cy - 20} Q ${cx - 30} ${cy - R * 0.9} ${hx} ${hy}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" class="fan-arc" style="animation-delay:1.1s"/>` : ''}
-  ${dots.map((d) => `<circle cx="${d.p[0].toFixed(1)}" cy="${d.p[1].toFixed(1)}" r="12" fill="${d.ok ? '#5CFF68' : '#FF915A'}" stroke="#2A3238" stroke-width="3" class="fan-dot" style="animation-delay:${(0.4 + d.i * 0.08).toFixed(2)}s"/>`).join('')}
-  <g class="fan-dot" style="animation-delay:1.3s">${log.homer
-    ? `<circle cx="${hx}" cy="${hy}" r="15" fill="#fff" stroke="#1E8BFF" stroke-width="5"/>
-    <text x="${hx + 24}" y="${hy + 8}" font-family="Outfit" font-size="24" font-weight="640" fill="#0065F7">HR</text>`
-    : `<circle cx="${cx}" cy="${cy}" r="34" fill="#FF915A" stroke="#fff" stroke-width="4"/>
-    <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-family="Outfit" font-size="40" font-weight="640" fill="#fff">K</text>`}
-  </g>
+  ${foul(-123)}${foul(-57)}<line x1="${cx}" y1="${cy - 6}" x2="${cx}" y2="${cy - R}" stroke="#fff" stroke-opacity=".9" stroke-width="2"/>
+  <circle cx="${cx}" cy="${cy}" r="56" fill="#22A3F5"/>
+  <rect x="${cx - 20}" y="${cy - 20}" width="40" height="40" transform="rotate(45 ${cx} ${cy})" fill="#3C6E8E" opacity=".7"/>
+  ${dots.map((d, i) => `<circle cx="${d.p[0].toFixed(1)}" cy="${d.p[1].toFixed(1)}" r="7.5" fill="${d.c}" class="fan-dot" style="animation-delay:${(0.35 + i * 0.02).toFixed(2)}s"/>`).join('')}
 </svg>`;
 }
