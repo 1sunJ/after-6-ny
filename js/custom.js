@@ -28,12 +28,7 @@ const CUSTOM = {
   "#stage > .select > .card > .card-info > .ci-row > span": {
     "line-height": "26.4px",
   },
-  "#stage > .select > .card > .card-no": {
-    "font-size": "62px",
-    "translate": "-1px 11px",
-  },
   "#stage > .select > .card > .card-role": {
-    "translate": "-3px -30px",
     "line-height": "64px",
     "font-size": "68px",
   },

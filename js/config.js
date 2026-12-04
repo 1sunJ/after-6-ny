@@ -18,7 +18,7 @@ const BRAND = {
 };
 
 /* 선발 사원(플레이어 캐릭터). 포즈 이미지는 assets/chars/<id>/
-   role = 선발 카드에 크게 나오는 직함(한국어), roleEn = 보고서용 영문 직함, en = 작은 영문 직함
+   roleEn = 선발 카드·보고서의 영문 직함, en = 카드 위 작은 영문 직함, role = 한국어 직함(지금은 화면에 안 씀)
    pos·skill·quote = 선택 카드 설명(한국어), posEn = 보고서 선수 카드용 영문 포지션 */
 const PLAYERS = [
   {
@@ -43,7 +43,8 @@ const TASKS = [
   {
     id: 'elevator', time: '09:00', title: 'Morning Elevator', cmd: 'SLIDE!', en: 'BEAT THE DOORS',
     short: 'elevator',
-    hint: 'in the green zone',
+    hint: 'in the green zone — slide in before the doors close',
+    zone: 'SLIDE ZONE', now: 'NOW!',
     win: 'SAFE. Not late.',
     lose: ['OUT. Next elevator in 4 minutes.', 'OUT. The elevator waits for no one.'],
   },

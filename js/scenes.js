@@ -10,12 +10,12 @@ const LOGO = {
 
 function ruler(parent, from = 26, n = 30) {
   const r = el('div', 'ruler', parent);
-  for (let i = 0; i < n; i++) el('span', '', r, String(from + i));
+  for (let i = 0; i < n; i++) el('span', '', r, glyphs(from + i));
   return r;
 }
 function band(parent, cls = '') {
   const b = el('div', `band ${cls}`, parent);
-  'aftersix'.split('').forEach((c) => el('span', '', b, c));
+  'aftersix'.split('').forEach((c) => el('span', '', b, glyphs(c)));
   return b;
 }
 
@@ -70,11 +70,10 @@ async function Select(prev) {
     const c = el('div', 'card', s);
     c.style.left = `${270 + i * 480}px`;
     c.dataset.nav = '1';
-    el('div', 'card-no', c, p.no);
     el('div', 'card-en', c, p.en);
-    el('div', 'card-role', c, p.role);
+    el('div', 'card-role', c, p.roleEn);
     const stage = el('div', 'card-stage', c);
-    const d = new Doll(stage, p.id, { h: 350, x: 201, y: 548 });
+    const d = new Doll(stage, p.id, { h: 385, x: 201, y: 552 });
     const info = el('div', 'card-info', c);
     el('div', 'ci-row', info, `<i>${UI.posLabel}</i><span>${p.pos}</span>`);
     el('div', 'ci-row', info, `<i>${UI.skillLabel}</i><span>${p.skill}</span>`);
@@ -116,7 +115,6 @@ const Hud = {
     const h = this.root = el('div', 'hud', $stage);
     const l = el('div', 'hud-logo', h);
     const im = el('img', '', l); im.src = LOGO.blue;
-    el('span', '', l, BRAND.league);
     const ap = el('div', 'approval', h);
     el('div', 'ap-title', ap, `<span>${UI.approval}</span>`);
     this.boxes = TASKS.map((t) => {
@@ -138,7 +136,6 @@ const Hud = {
 async function IntroCard(i, build) {
   const t = TASKS[i];
   const c = el('div', 'scene intro', $stage);
-  ruler(c, 26 + i * 6);
   el('div', 'intro-no', c, `${UI.workOrder} &nbsp;<b>No.${String(i + 1).padStart(2, '0')}</b> <span>/ ${String(TASKS.length).padStart(2, '0')}</span>`);
   const tm = el('div', 'intro-time', c, t.time);
   const r = el('div', 'intro-right', c);
@@ -194,7 +191,6 @@ async function Finale(ctx, prevScene) {
   let s;
   Audio_.bgm(false);
   await wipe(() => { prevScene && prevScene.remove(); s = scene('finale-card'); });
-  ruler(s, 60);
   el('div', 'fin-big', s, `<span>${FINALE.big1}</span><span>${FINALE.big2}</span>`);
   el('div', 'fin-kr', s, FINALE.kr);
   const d = new Doll(s, ctx.char, { h: 860, x: 1660, y: 1060, pose: 'win' });
@@ -215,15 +211,17 @@ async function Finale(ctx, prevScene) {
 
   // 마지막 타석
   let homer = false;
+  const swings = [];
   for (let attempt = 0; attempt < 2 && !homer; attempt++) {
     const res = await Pitch(ctx, s, attempt);
+    swings.push({ hit: res.hit, err: res.err });
     s = res.scene;
     homer = res.hit;
   }
   if (!homer) {
     await wait(300);
   }
-  return { homer, scene: s };
+  return { homer, swings, scene: s };
 }
 
 async function Pitch(ctx, prev, attempt) {
@@ -242,7 +240,7 @@ async function Pitch(ctx, prev, attempt) {
   const ball = el('img', 'ball', s); ball.src = 'assets/props/ball.png';
   const call = el('div', 'pitch-call', s, attempt ? UI.again : 'PLAY BALL');
   const T0 = 1.0, FLY = 0.95;
-  let pressed = -1, result = null;
+  let pressed = -1, result = null, swingErr = null;
   const off = Input.on(() => {
     if (pressed >= 0) return;
     pressed = Clock.now();
@@ -262,7 +260,8 @@ async function Pitch(ctx, prev, attempt) {
     if (AUTO && pressed < 0 && t >= T0 + FLY) Input.press('auto');
     const tArr = start + (T0 + FLY) * 1000;
     if (pressed >= 0 && result == null) {
-      result = Math.abs(pressed - tArr) / 1000 <= TUNE.homerunWindow;
+      swingErr = (pressed - tArr) / 1000;
+      result = Math.abs(swingErr) <= TUNE.homerunWindow;
       return true;
     }
     if (pressed < 0 && t > T0 + FLY + 0.25) { result = false; return true; }
@@ -296,7 +295,7 @@ async function Pitch(ctx, prev, attempt) {
       bg.style.transform = `scale(${1 + k * 0.08})`;
     }, (x) => x);
     await wait(700);
-    return { hit: true, scene: hr };
+    return { hit: true, err: swingErr, scene: hr };
   }
   d.pose('miss'); d.draw();
   Sfx.thud();
@@ -307,21 +306,50 @@ async function Pitch(ctx, prev, attempt) {
   s.remove();
   Sfx.ng();
   await tween(1100, (k) => { im.style.transform = `scale(${1.02 + k * 0.04})`; }, (x) => x);
-  return { hit: false, scene: c };
+  return { hit: false, err: swingErr, scene: c };
+}
+
+/* 보고서에 쓰는 플레이 기록. 게임이 남긴 q(0~1, 얼마나 잘했나)·note(한 줄 요약)·shots(서류 3장)를 쓰고,
+   ?from=report 처럼 기록이 없으면 성공/실패만으로 채운다 */
+function playLog(results, fin) {
+  const fallback = {
+    elevator: (ok) => (ok ? 'made the elevator' : 'missed the elevator'),
+    papers: (ok) => (ok ? 'hit 3/3 proposals' : 'hit 0/3 proposals'),
+    meeting: (ok) => (ok ? 'never blinked' : 'blinked in the meeting'),
+    catch: (ok) => (ok ? 'caught the file' : 'dropped the file'),
+    clock: (ok) => (ok ? 'clocked out on time' : 'missed 18:00'),
+  };
+  const games = results.map((r, i) => {
+    const q = r.q != null ? r.q : (r.ok ? 0.8 : 0);
+    const shots = r.shots || (r.id === 'papers' ? [0, 1, 2].map(() => ({ ok: r.ok, q })) : null);
+    const note = r.note || (r.id === 'clock' && r.ok && r.err != null ? `clocked out ${fmtSec(r.err)}` : fallback[r.id](r.ok));
+    return { id: r.id, task: TASKS[i], ok: r.ok, q, shots, note, err: r.err };
+  });
+  const swings = fin.swings || [];
+  const n = swings.length;
+  const hrNote = fin.homer ? `homered on ${n > 1 ? 'the second swing' : 'the first swing'}` : 'struck out';
+  return { games, homer: fin.homer, swings, hrNote };
 }
 
 /* ---------------- 성과 보고서 ----------------
    Figma 'work activity analysis' 노트 시안을 화면 가득 쓴다.
-   왼쪽: 설명·달성 막대·등급·수치, 오른쪽: 타구(업무) 분포도. 마지막에 인사고과 도장이 찍힌다. */
-async function Report(ctx, results, homer, prev) {
+   전부 실제 플레이 기록으로 채운다: 요약 문장, 게임별 성공/실패 막대, 수치 3개, 타구(업무) 분포도. 마지막에 인사고과 도장 */
+async function Report(ctx, results, fin, prev) {
   let s;
   await wipe(() => { prev && prev.remove(); s = scene('report-scene studio'); });
   Audio_.bgm(true, { bpm: 112, mode: 'groove' });
+  const log = playLog(results, fin);
+  const homer = log.homer;
   const okN = results.filter((r) => r.ok).length;
   const score = okN + (homer ? 1 : 0);
   const g = GRADES.find((x) => score >= x.min);
-  const clock = results.find((r) => r.id === 'clock');
+  const clock = log.games.find((x) => x.id === 'clock');
   const err = clock && clock.err != null ? clock.err : null;
+  // 타율: 서류 3장 + 마지막 타석 스윙 중 안타(친 서류, 홈런)
+  const papers = log.games.find((x) => x.id === 'papers');
+  const paperHits = papers && papers.shots ? papers.shots.filter((x) => x.ok).length : 0;
+  const atBats = (papers && papers.shots ? papers.shots.length : 0) + Math.max(1, log.swings.length);
+  const avg = (paperHits + (homer ? 1 : 0)) / atBats;
   const p = ctx.player;
   const pad = (n) => String(n).padStart(2, '0');
   const now = new Date();
@@ -340,14 +368,15 @@ async function Report(ctx, results, homer, prev) {
   const stamp = el('div', `nb-stamp g${g.grade}`, nb, gradeStampSVG(g.grade));
 
   el('div', 'nb-title', nb, 'work activity analysis');
+  const notes = [...log.games.map((x) => x.note), log.hrNote];
+  const sentence = `${notes.slice(0, -1).join(', ')} and ${notes[notes.length - 1]}.`;
   el('div', 'nb-desc', nb,
-    `Subject: <b>No.${p.no} ${p.roleEn}</b> · ${date} · 09:00–18:00 + <span class="nw">one at-bat</span> after hours. `
-    + 'Counts toward both the performance review and tonight’s batting order.');
+    `<b>${p.en.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}</b> · ${date}<br>${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`);
 
   const bar = el('div', 'nb-bar', nb);
   el('div', 'nb-label', bar, 'DAILY TARGET ACHIEVEMENT');
   const pill = el('div', 'nb-pill', bar);
-  const segs = [...results.map((r, i) => ({ ok: r.ok, t: TASKS[i].time })), { ok: homer, t: '18:00+', hr: true }];
+  const segs = [...log.games.map((x) => ({ ok: x.ok, t: x.task.short })), { ok: homer, t: 'home run', hr: true }];
   segs.forEach((x, i) => {
     const sg = el('div', `nb-seg ${x.ok ? (x.hr ? 'hr' : 'ok') : 'ng'} s${i}`, pill, `<span>${x.t}</span>`);
     sg.style.transitionDelay = `${0.25 + i * 0.09}s`;
@@ -360,11 +389,10 @@ async function Report(ctx, results, homer, prev) {
   el('div', 'nb-grade-note', gr, g.note);
 
   const stats = el('div', 'nb-stats', nb);
-  const fmtErr = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}s`;
   const defs = [
-    { c: 'green', rings: okN, label: 'approved', to: okN, fmt: (v) => `${Math.round(v)}/${TASKS.length}` },
-    { c: 'orange', rings: TASKS.length - okN, label: 'batting avg.', to: okN / TASKS.length, fmt: (v) => v.toFixed(3).replace(/^0/, '') },
-    { c: 'blue', rings: homer ? 1 : 0, label: 'clock-out error', to: err, fmt: (v) => (v == null ? '—' : fmtErr(v)) },
+    { c: 'green', rings: okN, label: 'tasks approved', to: okN, fmt: (v) => `${Math.round(v)}/${TASKS.length}` },
+    { c: 'orange', rings: paperHits + (homer ? 1 : 0), label: 'batting avg.', to: avg, fmt: (v) => v.toFixed(3).replace(/^0/, '') },
+    { c: 'blue', rings: 1, label: 'clock-out error', to: err, fmt: (v) => (v == null ? '—' : fmtSec(v)) },
   ];
   const vals = defs.map((d) => {
     const b = el('div', `nb-stat ${d.c}`, stats);
@@ -376,7 +404,7 @@ async function Report(ctx, results, homer, prev) {
     return v;
   });
 
-  const fan = el('div', 'nb-fan', nb, fanSVG(results, homer));
+  el('div', 'nb-fan', nb, fanSVG(log));
 
   const press = el('div', 'press report-press', s, `<kbd>SPACE</kbd> ${UI.restart}`);
   press.style.opacity = 0;
@@ -420,28 +448,28 @@ function gradeStampSVG(grade) {
   </svg>`;
 }
 
-/* 타구 분포도 = 업무 분포도. 성공한 업무는 외야(초록), 실패는 내야 땅볼(오렌지), 회의 시간은 파랑 */
-function fanSVG(results, homer) {
+/* 타구 분포도 = 실제 플레이 기록. 플레이 하나가 타구 하나다.
+   하루 순서대로 왼쪽→오른쪽(엘리베이터, 서류 3장, 회의, 결재, 퇴근). 잘할수록 멀리 날아간다.
+   성공 = 초록(외야), 실패 = 오렌지(내야 땅볼), 마지막 타석 = 홈런이면 담장 밖, 아니면 K */
+function fanSVG(log) {
   const W = 600, H = 640, cx = 300, cy = 560, R = 430;
-  let seed = 7 + results.reduce((a, r, i) => a + (r.ok ? 1 << i : 0), 0) * 13;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed % 10000) / 10000; };
   const P = (deg, r) => [cx + Math.cos(deg * Math.PI / 180) * r, cy + Math.sin(deg * Math.PI / 180) * r];
   const sector = (r, a0, a1) => { const [x0, y0] = P(a0, r), [x1, y1] = P(a1, r); return `M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 0 1 ${x1} ${y1} Z`; };
 
-  const dots = [];
-  results.forEach((r, i) => {
-    const a0 = -136 + i * 18.4;
-    for (let k = 0; k < 6; k++) {
-      const a = a0 + rnd() * 18;
-      const rr = r.ok ? R * (0.42 + rnd() * 0.5) : R * (0.14 + rnd() * 0.42);
-      dots.push({ p: P(a, rr), c: r.ok ? '#5CFF68' : '#FF915A' });
-    }
+  const plays = [];
+  log.games.forEach((x) => {
+    if (x.shots) x.shots.forEach((sh) => plays.push({ ok: sh.ok, q: sh.q }));
+    else plays.push({ ok: x.ok, q: x.q });
   });
-  for (let k = 0; k < 8; k++) dots.push({ p: P(-132 + rnd() * 84, R * (0.2 + rnd() * 0.75)), c: '#1E8BFF' });
-  for (let i = dots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [dots[i], dots[j]] = [dots[j], dots[i]]; }
-
-  const [hx, hy] = homer ? P(-80, R * 1.06) : P(-96, R * 0.1);
-  const cols = [-0.62, -0.31, 0.31, 0.62].map((f) => `<line x1="${cx + f * R * 0.5}" y1="${cy - R}" x2="${cx + f * R * 0.5}" y2="${cy}" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>`).join('');
+  const A0 = -126, A1 = -54;
+  const dots = plays.map((pl, i) => {
+    const a = A0 + (A1 - A0) * (i / (plays.length - 1));
+    const r = pl.ok ? R * (0.5 + 0.36 * pl.q) : R * (0.26 + 0.12 * ((i * 37) % 10) / 10);
+    return { p: P(a, r), ok: pl.ok, i };
+  });
+  const [hx, hy] = log.homer ? P(-84, R * 1.06) : [cx, cy];
+  const cols = [-0.62, -0.31, 0.31, 0.62].map((f) => `<line x1="${cx + f * R * 0.5}" y1="${cy - R}" x2="${cx + f * R * 0.5}" y2="${cy}" stroke="#fff" stroke-opacity=".07" stroke-width="2"/>`).join('');
+  const trail = (d) => `<line x1="${cx}" y1="${cy}" x2="${d.p[0].toFixed(1)}" y2="${d.p[1].toFixed(1)}" stroke="${d.ok ? '#5CFF68' : '#FF915A'}" stroke-opacity=".45" stroke-width="2.5" ${d.ok ? '' : 'stroke-dasharray="3 7"'} stroke-linecap="round" class="fan-arc" style="animation-delay:${(0.3 + d.i * 0.08).toFixed(2)}s"/>`;
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
   <defs>
     <radialGradient id="fanIn" cx="${cx}" cy="${cy}" r="${R}" gradientUnits="userSpaceOnUse">
@@ -452,16 +480,18 @@ function fanSVG(results, homer) {
   <path d="${sector(R, -135, -45)}" fill="#22A3F5"/>
   <path d="${sector(R * 0.86, -131, -49)}" fill="url(#fanIn)"/>
   <g clip-path="url(#fanClip)">${cols}</g>
-  <line x1="${cx}" y1="${cy}" x2="${P(-90, R * 0.86)[0]}" y2="${P(-90, R * 0.86)[1]}" stroke="#fff" stroke-opacity=".85" stroke-width="2"/>
-  <line x1="${cx}" y1="${cy}" x2="${P(-118, R * 0.97)[0]}" y2="${P(-118, R * 0.97)[1]}" stroke="#fff" stroke-opacity=".85" stroke-width="2"/>
-  <line x1="${cx}" y1="${cy}" x2="${P(-62, R * 0.97)[0]}" y2="${P(-62, R * 0.97)[1]}" stroke="#fff" stroke-opacity=".85" stroke-width="2"/>
+  <line x1="${cx}" y1="${cy}" x2="${P(-118, R * 0.97)[0]}" y2="${P(-118, R * 0.97)[1]}" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
+  <line x1="${cx}" y1="${cy}" x2="${P(-62, R * 0.97)[0]}" y2="${P(-62, R * 0.97)[1]}" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
   <circle cx="${cx}" cy="${cy}" r="50" fill="#22A3F5"/>
   <rect x="${cx - 19}" y="${cy - 19}" width="38" height="38" transform="rotate(45 ${cx} ${cy})" fill="#3C6E8E" opacity=".75"/>
-  ${homer ? `<path d="M ${cx} ${cy - 20} Q ${cx - 30} ${cy - R * 0.9} ${hx} ${hy}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" class="fan-arc"/>` : ''}
-  ${dots.map((d, i) => `<circle cx="${d.p[0].toFixed(1)}" cy="${d.p[1].toFixed(1)}" r="8.5" fill="${d.c}" class="fan-dot" style="animation-delay:${(0.35 + i * 0.022).toFixed(3)}s"/>`).join('')}
-  <g class="fan-dot" style="animation-delay:1.3s">
-    <circle cx="${hx}" cy="${hy}" r="${homer ? 15 : 11}" fill="${homer ? '#fff' : '#FF915A'}" stroke="${homer ? '#1E8BFF' : '#2A3238'}" stroke-width="5"/>
-    <text x="${homer ? hx + 24 : hx - 22}" y="${hy + 8}" text-anchor="${homer ? 'start' : 'end'}" font-family="Outfit" font-size="24" font-weight="640" fill="${homer ? '#0065F7' : '#fff'}">${homer ? 'HR' : 'K'}</text>
+  ${dots.map(trail).join('')}
+  ${log.homer ? `<path d="M ${cx} ${cy - 20} Q ${cx - 30} ${cy - R * 0.9} ${hx} ${hy}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" class="fan-arc" style="animation-delay:1.1s"/>` : ''}
+  ${dots.map((d) => `<circle cx="${d.p[0].toFixed(1)}" cy="${d.p[1].toFixed(1)}" r="12" fill="${d.ok ? '#5CFF68' : '#FF915A'}" stroke="#2A3238" stroke-width="3" class="fan-dot" style="animation-delay:${(0.4 + d.i * 0.08).toFixed(2)}s"/>`).join('')}
+  <g class="fan-dot" style="animation-delay:1.3s">${log.homer
+    ? `<circle cx="${hx}" cy="${hy}" r="15" fill="#fff" stroke="#1E8BFF" stroke-width="5"/>
+    <text x="${hx + 24}" y="${hy + 8}" font-family="Outfit" font-size="24" font-weight="640" fill="#0065F7">HR</text>`
+    : `<circle cx="${cx}" cy="${cy}" r="34" fill="#FF915A" stroke="#fff" stroke-width="4"/>
+    <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-family="Outfit" font-size="40" font-weight="640" fill="#fff">K</text>`}
   </g>
 </svg>`;
 }

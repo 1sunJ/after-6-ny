@@ -158,6 +158,17 @@ function flash(color = '#fff', ms = 260) {
   return tween(ms, (k) => { f.style.opacity = 1 - k; }).then(() => f.remove());
 }
 
+/* ---------- 브랜드 서체(Altotype) 글자 ----------
+   포스터 초록 띠의 a f t e r s i x 와 눈금 숫자를 오려낸 이미지(assets/brand/glyph/)로 쓴다.
+   웹 폰트로 쓸 수 없는 서체라서. 글자 높이 = 1em */
+const GLYPH = { a: .833, f: .367, t: .333, e: .833, r: .367, s: .733, i: .2, x: .9,
+  0: .96, 1: .458, 2: .917, 3: .8, 4: .88, 5: .88, 6: .958, 7: .833, 8: .92, 9: .92 };
+function glyphs(str) {
+  return String(str).split('').map((c) => (GLYPH[c] != null
+    ? `<img class="gl" src="assets/brand/glyph/${c}.png" alt="${c}" style="width:${GLYPH[c]}em">`
+    : c)).join('');
+}
+
 /* ---------- 씬 ---------- */
 function scene(cls) { return el('div', `scene ${cls || ''}`, $stage); }
 
@@ -165,7 +176,7 @@ function scene(cls) { return el('div', `scene ${cls || ''}`, $stage); }
 async function wipe(mid, color = 'var(--green)') {
   const p = el('div', 'wipe', $stage);
   p.style.background = color;
-  el('div', 'wipe-band', p, '<span>a</span><span>f</span><span>t</span><span>e</span><span>r</span><span>s</span><span>i</span><span>x</span>');
+  el('div', 'wipe-band', p, 'aftersix'.split('').map((c) => `<span>${glyphs(c)}</span>`).join(''));
   Sfx.wipe();
   await tween(300, (k) => { p.style.transform = `translateX(${(1 - k) * -100}%)`; }, ease.inOut);
   if (mid) await mid();

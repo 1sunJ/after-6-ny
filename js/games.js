@@ -9,6 +9,8 @@ function deadline(parent, dur) {
   const f = el('div', '', bar);
   return (t) => { f.style.transform = `scaleX(${clamp(1 - t / dur, 0, 1)})`; d.classList.toggle('urgent', t / dur > 0.7); };
 }
+/* 초 단위 오차 표기: +0.04s / −0.12s */
+const fmtSec = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}s`;
 function bigTime(parent, txt) { el('div', 'bg-time', parent, txt); }
 function hint(parent, txt) { return el('div', 'play-hint', parent, `<kbd>SPACE</kbd> ${txt}`); }
 
@@ -29,7 +31,10 @@ const GAMES = {
     };
     setDoors(0);
     const ZX1 = 240, ZX2 = 640, SLIDE = 520;
-    const zone = el('div', 'zone', s, 'SLIDE ZONE');
+    // 엘리베이터 안 도착 지점(SAFE)과 바닥의 슬라이드 존. 존 안에서 누르면 SAFE 에 미끄러져 들어간다
+    const safe = el('div', 'safe', s, '<span>SAFE</span>');
+    safe.style.left = `${760 + 30}px`; safe.style.width = `${400 - 60}px`;
+    const zone = el('div', 'zone', s, `<div class="zone-now">${T.now}</div><div class="zone-label">${T.zone}<i>›››</i></div>`);
     zone.style.left = `${ZX1}px`; zone.style.width = `${ZX2 - ZX1}px`;
     const doll = new Doll(s, ctx.char, { h: 780, x: -260, y: 1062, z: 6 });
     hint(s, T.hint);
@@ -38,10 +43,10 @@ const GAMES = {
     return {
       scene: s,
       async play() {
-        let pressT = -1, slideFrom = 0, state = 'run', fate = null, closeAt = 3.4, doneAt = null, stepF = -1;
+        let pressT = -1, slideFrom = 0, state = 'run', fate = null, closeAt = 3.4, doneAt = null, stepF = -1, enterT = null;
         const off = Input.on(() => {
           if (state !== 'run') return;
-          state = 'slide'; pressT = -2; slideFrom = doll.x;
+          state = 'slide'; pressT = -2; slideFrom = doll.x; zone.classList.remove('ready'); zone.classList.add('used');
           doll.pose('special'); Sfx.whoosh();
         });
         const p0 = 0.6;
@@ -53,6 +58,7 @@ const GAMES = {
           if (state === 'run') {
             doll.x = -260 + 520 * Math.max(0, t - 0.2);
             hop(doll, t, 9, 18, 7);
+            zone.classList.toggle('ready', doll.x >= ZX1 && doll.x <= ZX2);
             const f = Math.floor(t * 9); if (f !== stepF) { stepF = f; if (f % 2) Sfx.step(); }
             if (AUTO && doll.x >= 440) Input.press('auto');
             if (doll.x > 2100 || t > closeAt + 0.2) { state = 'end'; fate = 'none'; doneAt = t; }
@@ -64,7 +70,7 @@ const GAMES = {
             if (k >= 1) {
               const end = doll.x;
               if (end >= 760 && end <= 1160 && t < closeAt - 0.15) {
-                fate = 'safe';
+                fate = 'safe'; enterT = t;
                 // 엘리베이터 안으로 들어감: 발을 문 아래 끝보다 위로 올리고 그림자는 끈다
                 doll.root.style.zIndex = 3; doll.sh.style.display = 'none';
                 doll.y = OY2 - 12;
@@ -83,7 +89,13 @@ const GAMES = {
         });
         off();
         const ok = fate === 'safe';
-        return { ok, line: ok ? T.win : T.lose[fate === 'none' ? 1 : 0] };
+        // 보고서용 플레이 기록: q = 얼마나 잘했나(0~1), note = 한 줄 요약
+        const margin = ok ? 3.4 - enterT : 0;
+        return {
+          ok, line: ok ? T.win : T.lose[fate === 'none' ? 1 : 0],
+          q: ok ? clamp(margin / 1.2, 0.15, 1) : 0,
+          note: ok ? 'made the elevator' : fate === 'none' ? 'never slid in' : fate === 'short' ? 'slid short of the elevator' : 'slid past the elevator',
+        };
       },
     };
   },
@@ -124,7 +136,7 @@ const GAMES = {
           swingT = t; doll.pose('swing'); doll.draw();
           const cand = papers.filter((p) => p.state === 'fly').sort((a, b) => Math.abs(a.arr - t) - Math.abs(b.arr - t))[0];
           if (cand && Math.abs(cand.arr - t) <= TUNE.hitWindow) {
-            cand.state = 'hit'; cand.hitT = t; hits++;
+            cand.state = 'hit'; cand.hitT = t; cand.err = Math.abs(cand.arr - t); hits++;
             cand.vx = 900 + Math.random() * 500; cand.vy = -1500 - Math.random() * 300;
             cand.el.classList.add('approved');
             Sfx.crack(); shake(10, 160);
@@ -157,7 +169,11 @@ const GAMES = {
         off();
         const ok = hits >= 2;
         const line = hits === 3 ? T.win : hits === 0 ? T.lose : T.partial.replace('{n}', hits);
-        return { ok, line };
+        return {
+          ok, line, hits,
+          shots: papers.map((p) => ({ ok: p.state === 'hit', q: p.state === 'hit' ? clamp(1 - p.err / TUNE.hitWindow, 0.15, 1) : 0 })),
+          note: `hit ${hits}/3 proposals`,
+        };
       },
     };
   },
@@ -202,13 +218,13 @@ const GAMES = {
         });
         off();
         Audio_.bgm(false); Audio_.bgm(true, { mode: 'groove', bpm: 128 });
-        if (blinked >= 0) return { ok: false, line: T.lose };
+        if (blinked >= 0) return { ok: false, line: T.lose, q: 0, note: `blinked at ${blinked.toFixed(1)}s` };
         bg.src = photo('15');
         bg.style.transform = 'scale(1.04)';
         flash('#fff', 200);
         sub.textContent = T.after; pings.forEach((p) => p.classList.remove('in'));
         await wait(450);
-        return { ok: true, line: T.win };
+        return { ok: true, line: T.win, q: 1, note: 'never blinked' };
       },
     };
   },
@@ -231,13 +247,14 @@ const GAMES = {
     return {
       scene: s,
       async play() {
-        let dir = 1, jumpT = -1, state = 'run', fate = null, endT = 0, bx = XL, by = -200, vy = 0, stepF = -1;
+        let dir = 1, jumpT = -1, state = 'run', fate = null, endT = 0, bx = XL, by = -200, vy = 0, stepF = -1, jumpDx = null;
         const t0 = Clock.now();
         const off = Input.on(() => {
           if (state !== 'run') return;
           state = 'jump'; jumpT = (Clock.now() - t0) / 1000;
           doll.pose('win'); Sfx.whoosh();
-          if (Math.abs(doll.x - XL) <= TUNE.catchRange) fate = 'catch';
+          jumpDx = Math.abs(doll.x - XL);
+          if (jumpDx <= TUNE.catchRange) fate = 'catch';
         });
         const fallStart = 0.5, land = 3.8;
         await run((t, dt) => {
@@ -287,7 +304,12 @@ const GAMES = {
           return false;
         });
         off();
-        return { ok: fate === 'catch', line: fate === 'catch' ? T.win : T.lose };
+        const caught = fate === 'catch';
+        return {
+          ok: caught, line: caught ? T.win : T.lose,
+          q: caught ? clamp(1 - jumpDx / TUNE.catchRange, 0.15, 1) : 0,
+          note: caught ? 'caught the file' : jumpDx == null ? 'never jumped for the file' : 'dropped the file',
+        };
       },
     };
   },
@@ -360,11 +382,11 @@ const GAMES = {
         if (err != null && Math.abs(err) <= TUNE.clockOk) {
           s.classList.add('done'); Sfx.beep(true); flash('rgba(92,255,104,.8)', 300);
           await wait(350);
-          return { ok: true, err, line: T.win.replace('{err}', Math.abs(err).toFixed(2)) };
+          return { ok: true, err, line: T.win.replace('{err}', Math.abs(err).toFixed(2)), q: clamp(1 - Math.abs(err) / TUNE.clockOk, 0.15, 1), note: `clocked out ${fmtSec(err)}` };
         }
         Sfx.ng();
         await wait(250);
-        return { ok: false, err, line: err != null && err < 0 ? T.early : T.late };
+        return { ok: false, err, line: err != null && err < 0 ? T.early : T.late, q: 0, note: err != null && err < 0 ? 'left early' : 'stayed past 18:00' };
       },
     };
   },

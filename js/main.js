@@ -56,13 +56,15 @@ async function playOnce() {
     Audio_.bgm(true, { bpm: 124 + (i + 1) * 3 });
   }
 
-  let homer = Q.get('hr') !== '0', last = prev;
+  // ?from=report 로 바로 열 때 쓰는 가짜 마지막 타석 기록
+  let fin = Q.get('hr') !== '0' ? { homer: true, swings: [{ hit: true, err: 0.04 }] } : { homer: false, swings: [{ hit: false, err: 0.31 }, { hit: false, err: null }] };
+  let last = prev;
   if (from !== 'report') {
     const f = await Finale(ctx, prev);
-    homer = f.homer; last = f.scene;
+    fin = f; last = f.scene;
   }
   Hud.root.remove();
-  const rep = await Report(ctx, results, homer, last);
+  const rep = await Report(ctx, results, fin, last);
   Audio_.bgm(false);
   await wipe(() => { rep.remove(); });
   if (from) location.href = location.pathname;
